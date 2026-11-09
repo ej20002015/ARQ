@@ -767,6 +767,86 @@
       "run_url": "https://github.com/ej20002015/ARQ/actions/runs/41436073322",
       "runner_image": "ubuntu-24.04",
       "timestamp": "2026-11-02T11:24:14Z"
+    },
+    {
+      "benchmark_library_version": "v1.9.1",
+      "benchmarks": [
+        {
+          "cpu_cv": 0.058613851832081613,
+          "items_per_second": 91265488.45375061,
+          "median_cpu_time_ns": 10.957044299464377,
+          "median_real_time_ns": 10.957866800271034,
+          "name": "MarketBenchmark/AcquireSnapshotAndReadFXRate/MarketSize:32",
+          "suite": "ARQMarket"
+        },
+        {
+          "cpu_cv": 0.011175653982842176,
+          "items_per_second": 101800618.80524145,
+          "median_cpu_time_ns": 9.823123,
+          "median_real_time_ns": 9.82350180999987,
+          "name": "MarketBenchmark/AcquireSnapshotAndReadFXRate/MarketSize:512",
+          "suite": "ARQMarket"
+        },
+        {
+          "cpu_cv": 0.010650017351511179,
+          "items_per_second": 100807420.98830628,
+          "median_cpu_time_ns": 9.919904608173642,
+          "median_real_time_ns": 9.920287600898291,
+          "name": "MarketBenchmark/AcquireSnapshotAndReadFXRate/MarketSize:8192",
+          "suite": "ARQMarket"
+        },
+        {
+          "cpu_cv": 0.11531120163533995,
+          "items_per_second": 13906.013765878597,
+          "median_cpu_time_ns": 71911.33396212476,
+          "median_real_time_ns": 71671.50524342488,
+          "name": "MarketBenchmark/UpdateSnapshot/MarketSize:32/UpdateSize:1",
+          "suite": "ARQMarket"
+        },
+        {
+          "cpu_cv": 0.1253175107607441,
+          "items_per_second": 12438.09408200426,
+          "median_cpu_time_ns": 80398.16980053436,
+          "median_real_time_ns": 80160.70549235442,
+          "name": "MarketBenchmark/UpdateSnapshot/MarketSize:512/UpdateSize:1",
+          "suite": "ARQMarket"
+        },
+        {
+          "cpu_cv": 0.13818067997955805,
+          "items_per_second": 13770.40761891972,
+          "median_cpu_time_ns": 72619.49157017397,
+          "median_real_time_ns": 72382.97785906377,
+          "name": "MarketBenchmark/UpdateSnapshot/MarketSize:8192/UpdateSize:1",
+          "suite": "ARQMarket"
+        },
+        {
+          "cpu_cv": 0.10476663764077933,
+          "items_per_second": 431330.00243580557,
+          "median_cpu_time_ns": 74189.13550944682,
+          "median_real_time_ns": 73957.19496650444,
+          "name": "MarketBenchmark/UpdateSnapshot/MarketSize:8192/UpdateSize:32",
+          "suite": "ARQMarket"
+        },
+        {
+          "cpu_cv": 0.02454208837311761,
+          "items_per_second": 151134.2963788844,
+          "median_cpu_time_ns": 6616.6318562999195,
+          "median_real_time_ns": 6620.846661733743,
+          "name": "LoggerBenchmark/InfoLogging",
+          "suite": "ARQUtils"
+        }
+      ],
+      "branch": "master",
+      "commit": "66ba37ed526f5c480b1db10f54710a35549647d4",
+      "compiler": "GCC 14.3.0",
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "mhz_per_cpu": 3255,
+      "num_cpus": 4,
+      "run_attempt": "1",
+      "run_id": "42611298246",
+      "run_url": "https://github.com/ej20002015/ARQ/actions/runs/42611298246",
+      "runner_image": "ubuntu-24.04",
+      "timestamp": "2026-11-09T11:46:42Z"
     }
   ],
   "schema_version": 1
