@@ -14,6 +14,9 @@ spec:
       labels:
         app: arq-gateway
     spec:
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        kubernetes.io/os: linux
       containers:
         - name: arq-gateway
           image: ej20002011/arq:master
