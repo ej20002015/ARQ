@@ -44,7 +44,7 @@ public:
         return "ConsoleListener";
     }
 
-    [[nodiscard]] SubscriptionOptions getSubOptions() override
+    [[nodiscard]] SubscriptionOptions getSubOptions() const override
     {
         // We return NONE (0) because DEFAULT includes DISABLE_HEADERS.
         // We want to see the headers sent by the publisher.

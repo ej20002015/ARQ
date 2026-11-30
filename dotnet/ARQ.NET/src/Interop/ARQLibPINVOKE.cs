@@ -1253,14 +1253,23 @@ class ARQLibPINVOKE {
   [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_new_ARQ_RD_Repository")]
   public static extern global::System.IntPtr new_ARQ_RD_Repository(string jarg1);
 
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_delete_ARQ_RD_Repository")]
+  public static extern void delete_ARQ_RD_Repository(global::System.Runtime.InteropServices.HandleRef jarg1);
+
   [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_Repository_getCurrencies")]
   public static extern global::System.IntPtr ARQ_RD_Repository_getCurrencies(global::System.Runtime.InteropServices.HandleRef jarg1);
 
   [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_Repository_getUsers")]
   public static extern global::System.IntPtr ARQ_RD_Repository_getUsers(global::System.Runtime.InteropServices.HandleRef jarg1);
 
-  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_delete_ARQ_RD_Repository")]
-  public static extern void delete_ARQ_RD_Repository(global::System.Runtime.InteropServices.HandleRef jarg1);
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_delete_ARQ_RD_LiveRepository")]
+  public static extern void delete_ARQ_RD_LiveRepository(global::System.Runtime.InteropServices.HandleRef jarg1);
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_LiveRepository_start")]
+  public static extern void ARQ_RD_LiveRepository_start(global::System.Runtime.InteropServices.HandleRef jarg1);
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_LiveRepository_stop")]
+  public static extern void ARQ_RD_LiveRepository_stop(global::System.Runtime.InteropServices.HandleRef jarg1);
 
   [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_new_ARQ_RD_CurrencyRecordList__SWIG_0")]
   public static extern global::System.IntPtr new_ARQ_RD_CurrencyRecordList__SWIG_0();
@@ -1447,4 +1456,34 @@ class ARQLibPINVOKE {
 
   [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_delete_ARQ_RD_UserCache")]
   public static extern void delete_ARQ_RD_UserCache(global::System.Runtime.InteropServices.HandleRef jarg1);
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_new_ARQ_RD_RepositoryBuilder")]
+  public static extern global::System.IntPtr new_ARQ_RD_RepositoryBuilder();
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_RepositoryBuilder_fromSource")]
+  public static extern global::System.IntPtr ARQ_RD_RepositoryBuilder_fromSource(global::System.Runtime.InteropServices.HandleRef jarg1, string jarg2);
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_RepositoryBuilder_build")]
+  public static extern global::System.IntPtr ARQ_RD_RepositoryBuilder_build(global::System.Runtime.InteropServices.HandleRef jarg1);
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_delete_ARQ_RD_RepositoryBuilder")]
+  public static extern void delete_ARQ_RD_RepositoryBuilder(global::System.Runtime.InteropServices.HandleRef jarg1);
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_new_ARQ_RD_LiveRepositoryBuilder")]
+  public static extern global::System.IntPtr new_ARQ_RD_LiveRepositoryBuilder();
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_LiveRepositoryBuilder_fromSource")]
+  public static extern global::System.IntPtr ARQ_RD_LiveRepositoryBuilder_fromSource(global::System.Runtime.InteropServices.HandleRef jarg1, string jarg2);
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_LiveRepositoryBuilder_withMessagingFeed")]
+  public static extern global::System.IntPtr ARQ_RD_LiveRepositoryBuilder_withMessagingFeed(global::System.Runtime.InteropServices.HandleRef jarg1, string jarg2);
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_LiveRepositoryBuilder_build")]
+  public static extern global::System.IntPtr ARQ_RD_LiveRepositoryBuilder_build(global::System.Runtime.InteropServices.HandleRef jarg1);
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_delete_ARQ_RD_LiveRepositoryBuilder")]
+  public static extern void delete_ARQ_RD_LiveRepositoryBuilder(global::System.Runtime.InteropServices.HandleRef jarg1);
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_LiveRepository_SWIGUpcast")]
+  public static extern global::System.IntPtr ARQ_RD_LiveRepository_SWIGUpcast(global::System.IntPtr jarg1);
 }

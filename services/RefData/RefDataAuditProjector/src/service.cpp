@@ -2,6 +2,7 @@
 
 #include <ARQUtils/algos.h>
 #include <ARQCore/refdata_meta.h>
+#include <ARQCore/refdata_live.h>
 
 void RefDataAuditProjectorService::onStartup()
 {
@@ -28,6 +29,8 @@ void RefDataAuditProjectorService::onStartup()
 	StreamProducerOptions prodOpts( "RefDataAuditProjector::DLQProducer",
 									StreamProducerOptions::Preset::HighThroughput );
 	m_dlqProducer = StreamingServiceFactory::inst().createProducer( m_config.streamSvcDSH, prodOpts );
+
+	m_messagingService = MessagingServiceFactory::inst().create( m_config.msgSvcDSH );
 }
 
 void RefDataAuditProjectorService::onShutdown()
@@ -58,6 +61,8 @@ void RefDataAuditProjectorService::run()
 			m_updateConsumer->commitOffsets();
 		else
 			throw ARQException( "Failed to insert all records into audit DB - exiting" );
+
+		publishToMessagingService( rcdColl );
 	}
 }
 
@@ -65,6 +70,7 @@ void RefDataAuditProjectorService::registerConfigOptions( Cfg::ConfigWrangler& c
 {
 	cfg.add( m_config.streamSvcDSH,     "--streamServiceDSH", "The DSH of the streaming service to read updates from" );
 	cfg.add( m_config.auditDSH,         "--auditDSH",         "The DSH of the audit DB to write updates to" );
+	cfg.add( m_config.msgSvcDSH,        "--msgSvcDSH",        "The DSH of the messaging service to publish updates to" );
 	cfg.add( m_config.entities,         "--entities",         "The set of reference data entities to process updates for. If empty, subscribes to all entities." );
 	cfg.add( m_config.disabledEntities, "--disabledEntities", "The set of reference data entities to NOT process updates for." );
 	cfg.add( m_config.dbBackoffPolicy,  "--dbBackoffPolicy",  "The backoff policy to use when retrying saves to the audit DB\n" + std::string( BackoffPolicy::HelpText ) );
@@ -80,7 +86,7 @@ void RefDataAuditProjectorService::processMsgBatch( std::unique_ptr<IStreamConsu
 		ARQ_DO_IN_TRY( arqExc, errMsg );
 		{
 			const std::string_view entityName = RD::getEntityNameFromUpdateTopic( msg.topic );
-			RD::dispatch( entityName, [this, &msg, &rcdColl] <RD::c_RefData T> ( )
+			RD::dispatch( entityName, [this, &msg, &rcdColl] <RD::c_RefData T> ()
 			{
 				auto rcd = m_serialiser->deserialise<RD::Record<T>>( msg.data );
 				rcdColl.get<RD::Record<T>>().push_back( std::move( rcd ) );
@@ -159,4 +165,47 @@ bool RefDataAuditProjectorService::insertIntoAuditDB( const RD::RecordCollection
 	} );
 
 	return allInserted;
+}
+
+// This will probably live in a RefDataLiveProjector in the future, but for now we've only got audit
+void RefDataAuditProjectorService::publishToMessagingService( const RD::RecordCollection& rcdColl )
+{
+	rcdColl.visitVectors( [this] <RD::c_RefData T> ( const std::vector<RD::Record<T>>&recordsVec )
+	{
+		if( recordsVec.empty() )
+			return;
+
+		m_backoffPolicy.reset();
+		while( shouldRun() )
+		{
+			try
+			{
+				const std::string_view entityName = RD::Traits<T>::name();
+				Message msg{
+					.data = Buffer( entityName.data(), entityName.size() )
+				};
+
+				Log( Module::EXE ).debug( "Publishing {} refdata entity updated notification to the messaging service", entityName );
+				m_messagingService->publish( RD::LiveRefDataUpdater::UPDATE_TOPIC, msg );
+
+				break;
+			}
+			catch( ARQException& e )
+			{
+				auto delayTimeOpt = m_backoffPolicy.nextDelay();
+				if( delayTimeOpt )
+				{
+					Log( Module::EXE ).error( e, "Exception thrown when publishing refdata update notification - trying again in {}ms ({})", *delayTimeOpt, m_backoffPolicy.attemptStr() );
+					std::this_thread::sleep_for( *delayTimeOpt );
+				}
+				else
+				{
+					static constexpr std::string_view errMsg = "Exception thrown when publishing refdata update notification - max publish attempts exceeded - STOPPING SERVICE!";
+					Log( Module::EXE ).critical( errMsg );
+					e.str() += " - " + std::string( errMsg );
+					throw;
+				}
+			}
+		}
+	} );
 }

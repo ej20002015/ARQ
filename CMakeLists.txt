@@ -468,7 +468,7 @@ function(ARQ_define_exe EXE_NAME EXE_ROOT_DIR FOLDER_NAME)
     endif()
     list(REMOVE_ITEM SOURCES "${MAIN_SOURCE}")
 
-    add_executable(${EXE_NAME} ${MAIN_SOURCE})
+    add_executable(${EXE_NAME} ${MAIN_SOURCE} ${HEADERS})
     ARQ_enable_coverage(${EXE_NAME})
     target_include_directories(${EXE_NAME} PRIVATE "${CMAKE_SOURCE_DIR}/${EXE_ROOT_DIR}/src" ${MASTER_INC_DIR})
 
@@ -480,22 +480,27 @@ function(ARQ_define_exe EXE_NAME EXE_ROOT_DIR FOLDER_NAME)
         if(ARG_LIBRARIES)
             target_link_libraries(${OBJECT_TARGET_NAME} PUBLIC ${ARG_LIBRARIES})
         endif()
-        set_target_properties(${OBJECT_TARGET_NAME} PROPERTIES FOLDER ${FOLDER_NAME})
-        source_group("src" FILES ${SOURCES} ${HEADERS})
+        set_target_properties(${OBJECT_TARGET_NAME} PROPERTIES FOLDER "build_internal")
+
+        if(CMAKE_GENERATOR MATCHES "^Visual Studio")
+            # Show the shared sources in the executable while the object target compiles them.
+            target_sources(${EXE_NAME} PRIVATE ${SOURCES})
+            set_target_properties(${EXE_NAME} PROPERTIES VS_GLOBAL_ARQExcludeSharedSources true)
+            set_target_properties(${OBJECT_TARGET_NAME} PROPERTIES VS_GLOBAL_ARQExcludeSharedSources false)
+            set_property(SOURCE ${SOURCES} APPEND PROPERTY VS_SETTINGS
+                "ExcludedFromBuild=$(ARQExcludeSharedSources)")
+        endif()
 
         target_link_libraries(${EXE_NAME} PRIVATE ${OBJECT_TARGET_NAME})
         set_property(TARGET ${EXE_NAME} PROPERTY ARQ_OBJECT_TARGET "${OBJECT_TARGET_NAME}")
-    else()
-        target_sources(${EXE_NAME} PRIVATE ${HEADERS})
-        if(ARG_LIBRARIES)
-            target_link_libraries(${EXE_NAME} PRIVATE ${ARG_LIBRARIES})
-        endif()
+    elseif(ARG_LIBRARIES)
+        target_link_libraries(${EXE_NAME} PRIVATE ${ARG_LIBRARIES})
     endif()
 
     set_property(TARGET ${EXE_NAME} PROPERTY ARQ_EXE_LIBRARIES "${ARG_LIBRARIES}")
 
     ARQ_configure_exe(${EXE_NAME} ${EXE_ROOT_DIR} ${FOLDER_NAME})
-    source_group("src" FILES ${MAIN_SOURCE} ${HEADERS})
+    source_group("src" FILES ${MAIN_SOURCE} ${SOURCES} ${HEADERS})
 endfunction()
 
 function(ARQ_define_exe_tests EXE_NAME EXE_ROOT_DIR)

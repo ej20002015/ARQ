@@ -183,7 +183,18 @@ public:
             if( !ptr )
                 ptr = load<T>( slot );
         }
+
         return ptr;
+    }
+
+    template<c_RefData T>
+    void reload()
+    {
+        auto& slot = std::get<CacheSlot<T>>( m_slots );
+        {
+            std::lock_guard<std::mutex> lg( slot.loadMtx );
+            load( slot );
+        }
     }
 
 private:
@@ -192,7 +203,7 @@ private:
     {
         Log( Module::REFDATA ).info( "RD::Repository: Loading Reference Data for entity [{}]", Traits<T>::name() );
 
-        std::vector<Record<T>>    records = m_rdSource->fetch<T>();
+        std::vector<Record<T>>    records  = m_rdSource->fetch<T>();
         std::shared_ptr<Cache<T>> newCache = std::make_shared<Cache<T>>( std::move( records ) );
 
         cacheSlot.cache.store( newCache, std::memory_order_release );

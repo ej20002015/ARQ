@@ -29,29 +29,45 @@ public static class RefDataEndpoints
         return builder;
     }
 
-    internal static IResult GetRecords(string entityType, IRefDataRepository repo)
+    internal static IResult GetRecords(string entityType, IRefDataLiveRepository repo)
     {
         ICache? cache = repo.getCache(entityType);
         if (cache == null)
             return Results.NotFound();
     
-        var records = cache.getList();
-        return Results.Ok(records);
+        try
+        {
+            var records = cache.getList();
+            return new CacheResult(cache, Results.Ok(records));
+        }
+        catch
+        {
+            cache.Dispose();
+            throw;
+        }
     }
 
-    internal static IResult GetRecord(string entityType, string id, IRefDataRepository repo)
+    internal static IResult GetRecord(string entityType, string id, IRefDataLiveRepository repo)
     {
         ICache? cache = repo.getCache(entityType);
         if (cache == null)
             return Results.NotFound(new { Error = $"Reference data entity '{entityType}' is not supported." });
 
-        var guid = Guid.TryParse(id, out var parsedGuid) ? parsedGuid : Guid.Empty;
-        var record = cache.getRecord(guid);
+        try
+        {
+            var guid = Guid.TryParse(id, out var parsedGuid) ? parsedGuid : Guid.Empty;
+            var record = cache.getRecord(guid);
+            IResult result = record == null
+                ? Results.NotFound(new { Error = $"Record with ID '{id}' not found." })
+                : Results.Ok(record);
 
-        if (record == null)
-            return Results.NotFound(new { Error = $"Record with ID '{id}' not found." });
-
-        return Results.Ok(record);
+            return new CacheResult(cache, result);
+        }
+        catch
+        {
+            cache.Dispose();
+            throw;
+        }
     }
 
     internal static IResult GetMetadata(string entityType, IRefDataMetaRepository repo)

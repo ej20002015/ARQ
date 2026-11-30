@@ -50,7 +50,7 @@ class ISubscriptionHandler
 public:
 	              ARQCore_API virtual void                onMsg( Message&& msg ) = 0;
 	[[nodiscard]] ARQCore_API virtual std::string_view    getDesc() const        = 0;
-	[[nodiscard]] ARQCore_API virtual SubscriptionOptions getSubOptions()        { return SubscriptionOptions::DEFAULT; }
+	[[nodiscard]] ARQCore_API virtual SubscriptionOptions getSubOptions() const { return SubscriptionOptions::DEFAULT; }
 };
 
 struct SubStats
@@ -85,6 +85,8 @@ struct GlobalStats
 	uint64_t reconnects;
 };
 
+using MessageCallbackFunc = std::function<void( Message&& msg )>;
+
 class IMessagingService
 {
 public:
@@ -96,6 +98,9 @@ public:
 	              ARQCore_API virtual void                           registerEventCallback( const MessagingEventCallbackFunc& eventCallbackFunc )                       = 0;
 
 	[[nodiscard]] ARQCore_API virtual GlobalStats                    getStats() const                                                                                   = 0;
+
+	// Convenience method for subscribing with a simple callback function instead of a full ISubscriptionHandler implementation
+	[[nodiscard]] ARQCore_API std::unique_ptr<ISubscription>         subscribe( const std::string_view topicPattern, MessageCallbackFunc msgCallback, const std::string_view subDescription, const SubscriptionOptions options = SubscriptionOptions::DEFAULT );
 };
 
 }

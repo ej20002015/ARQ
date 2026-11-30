@@ -20,3 +20,4 @@
 %include "swig/ARQCore/refdata_entities.i"
 %include "swig/ARQCore/refdata_meta.i"
 %include "swig/ARQCore/refdata_repository.i"
+%include "swig/ARQCore/refdata_builders.i"

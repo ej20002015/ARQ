@@ -1,4 +1,4 @@
-﻿namespace ARQ.NET.Tests;
+namespace ARQ.NET.Tests;
 
 public class ARQLibTests
 {
@@ -9,7 +9,7 @@ public class ARQLibTests
         {
             var config = new ARQ.LibConfig
             {
-                LogDest = "None",
+                LogDest  = "None",
                 LogDest2 = "None",
             };
 

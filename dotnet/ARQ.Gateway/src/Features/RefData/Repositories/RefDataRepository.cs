@@ -8,7 +8,10 @@ public class RefDataRepository : IRefDataRepository
 
     public RefDataRepository(string dsh)
     {
-        _repo = new ARQ.RD.Repository(dsh);
+        using var builder = new ARQ.RD.RepositoryBuilder();
+        builder.fromSource(dsh);
+
+        _repo = builder.build();
     }
 
     public ICache? getCache(string entityName) => _repo.getByName(entityName);

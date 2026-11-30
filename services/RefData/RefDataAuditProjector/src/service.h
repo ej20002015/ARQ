@@ -28,6 +28,7 @@ private:
 	{
 		std::string streamSvcDSH = "Kafka";
 		std::string auditDSH     = "ClickHouseDB";
+		std::string msgSvcDSH    = "NATS";
 
 		std::set<std::string> entities; // If empty, subscribe to all entities
 		std::set<std::string> disabledEntities;
@@ -38,6 +39,7 @@ private:
 private:
 	void processMsgBatch( std::unique_ptr<IStreamConsumerMessageBatch> msgBatch, RD::RecordCollection& rcdColl );
 	bool insertIntoAuditDB( const RD::RecordCollection& rcdColl );
+	void publishToMessagingService( const RD::RecordCollection& rcdColl );
 
 private:
 	std::shared_ptr<Serialiser>      m_serialiser;
@@ -45,6 +47,8 @@ private:
 
 	std::shared_ptr<IStreamConsumer> m_updateConsumer;
 	std::shared_ptr<IStreamProducer> m_dlqProducer;
+
+	std::shared_ptr<IMessagingService> m_messagingService;
 
 	std::set<std::string_view> m_entities;
 

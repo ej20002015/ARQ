@@ -21,7 +21,7 @@ Stabilise the existing reference-data and market-data foundations before extendi
 8. [x] Fix code-generation invalidation so definition changes regenerate every affected artifact.
 9. [x] Ensure as many parts of the codebase as possible (within reason) are covered by unit tests
 10. [x] Use Google Benchmark to measure `Market::update` across representative market and update-batch sizes, validating whether full immutable-snapshot copying is acceptable for the initial FX workload.
-11. [ ] Provide a coherent live-update or invalidation path for reference-data read caches.
+11. [x] Provide a coherent live-update or invalidation path for reference-data read caches.
 
 **Exit condition:** Known correctness defects in the existing reference and market pipelines are repaired and their deterministic logic is covered by unit tests.
 

@@ -10,7 +10,7 @@ public class RefDataEndpointsTests
     [Fact]
     public void GetRecordsReturnsNotFoundForUnsupportedEntity()
     {
-        var result = RefDataEndpoints.GetRecords("unknown", new FakeRefDataRepository());
+        var result = RefDataEndpoints.GetRecords("unknown", new FakeRefDataLiveRepository());
 
         AssertStatusCode(StatusCodes.Status404NotFound, result);
     }
@@ -19,19 +19,36 @@ public class RefDataEndpointsTests
     public void GetRecordsReturnsRecordsFromTheSelectedCache()
     {
         IReadOnlyList<IRecord> records = [new FakeRecord()];
-        var repository = new FakeRefDataRepository(new FakeCache(records));
+        var cache = new FakeCache(records);
+        var repository = new FakeRefDataLiveRepository(cache);
 
         var result = RefDataEndpoints.GetRecords("currency", repository);
 
         AssertStatusCode(StatusCodes.Status200OK, result);
         Assert.Same(records, AssertValue<IEnumerable<IRecord>>(result));
         Assert.Equal("currency", repository.RequestedEntity);
+        Assert.False(cache.IsDisposed);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FailedReadDisposesTheAcquiredCache(bool singleRecord)
+    {
+        var cache = new FakeCache([]) { FailReads = true };
+        var repository = new FakeRefDataLiveRepository(cache);
+
+        Assert.Throws<InvalidOperationException>(() => singleRecord
+            ? RefDataEndpoints.GetRecord("currency", Guid.Empty.ToString(), repository)
+            : RefDataEndpoints.GetRecords("currency", repository));
+
+        Assert.True(cache.IsDisposed);
     }
 
     [Fact]
     public void GetRecordReportsUnsupportedEntity()
     {
-        var result = RefDataEndpoints.GetRecord("unknown", "00000000-0000-0000-0000-000000000001", new FakeRefDataRepository());
+        var result = RefDataEndpoints.GetRecord("unknown", "00000000-0000-0000-0000-000000000001", new FakeRefDataLiveRepository());
 
         AssertStatusCode(StatusCodes.Status404NotFound, result);
         Assert.Equal(
@@ -97,12 +114,27 @@ public class RefDataEndpointsTests
 
     private sealed class FakeCache(IReadOnlyList<IRecord> records) : ICache
     {
-        public IRecord getRecord(ARQ.ID.UUID id) => throw new NotSupportedException();
+        public bool IsDisposed { get; private set; }
+        public bool FailReads { get; init; }
 
-        public IEnumerable<IRecord> getList() => records;
+        public IRecord getRecord(ARQ.ID.UUID id)
+        {
+            if (FailReads)
+                throw new InvalidOperationException("Deliberate cache read failure");
+            return records.FirstOrDefault()!;
+        }
+
+        public IEnumerable<IRecord> getList()
+        {
+            if (FailReads)
+                throw new InvalidOperationException("Deliberate cache read failure");
+            return records;
+        }
+
+        public void Dispose() => IsDisposed = true;
     }
 
-    private sealed class FakeRefDataRepository(ICache? cache = null) : IRefDataRepository
+    private sealed class FakeRefDataLiveRepository(ICache? cache = null) : IRefDataLiveRepository
     {
         public string? RequestedEntity { get; private set; }
 
@@ -111,6 +143,9 @@ public class RefDataEndpointsTests
             RequestedEntity = entityName;
             return cache;
         }
+
+        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class FakeRefDataMetaRepository : IRefDataMetaRepository

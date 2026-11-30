@@ -1,6 +1,10 @@
 #pragma once
 
 #include <ARQCore/refdata_repository.h>
+#include <ARQCore/refdata_live.h>
+
+#include <memory>
+#include <utility>
 
 namespace ARQ::RD
 {
@@ -48,18 +52,43 @@ class Repository_Adapter
 {
 public:
 	explicit Repository_Adapter( const char* dsh )
-		: m_repo( dsh )
+		: Repository_Adapter( std::make_shared<Repository>( dsh ) )
 	{
 	}
+
+	explicit Repository_Adapter( std::shared_ptr<Repository> repository )
+		: m_repo( std::move( repository ) )
+	{
+		if( !m_repo )
+			throw ARQException( "Repository adapter requires a repository" );
+	}
+
+	virtual ~Repository_Adapter() = default;
 
 	template<c_RefData T>
 	Cache_Adapter<T> get() const
 	{
-		return Cache_Adapter<T>( m_repo.get<T>() );
+		return Cache_Adapter<T>( m_repo->get<T>() );
 	}
 
 private:
-	Repository m_repo;
+	std::shared_ptr<Repository> m_repo;
+};
+
+class LiveRepository_Adapter : public Repository_Adapter
+{
+public:
+	explicit LiveRepository_Adapter( std::shared_ptr<LiveRepository> live )
+		: Repository_Adapter( live ? live->repository() : nullptr )
+		, m_live( std::move( live ) )
+	{
+	}
+
+	void start() { m_live->start(); }
+	void stop()  { m_live->stop(); }
+
+private:
+	std::shared_ptr<LiveRepository> m_live;
 };
 
 }

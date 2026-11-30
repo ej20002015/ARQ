@@ -42,7 +42,10 @@ function(ARQ_define_swig_wrapper LANGUAGE)
         list(APPEND CMAKE_SWIG_FLAGS "-DSWIGWORDSIZE64")
     endif()
     
-    set_source_files_properties(${SWIG_MAIN_FILE} PROPERTIES CPLUSPLUS ON)
+    set_source_files_properties(${SWIG_MAIN_FILE} PROPERTIES
+        CPLUSPLUS ON
+        USE_SWIG_DEPENDENCIES TRUE
+    )
 
     # Tell SWIG the logical module name matches the target
     if(${LANGUAGE} STREQUAL "python")
