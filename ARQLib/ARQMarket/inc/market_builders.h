@@ -33,7 +33,7 @@ class LiveMarketBuilder : public BaseMarketBuilder<LiveMarketBuilder>
 public:
 	ARQMarket_API LiveMarketBuilder& withMessagingFeed( const std::string_view msgSvcDSH, const TIDSet& tidSet = TIDSet(), const MarketName& mktName = MarketName() );
 
-	ARQMarket_API std::pair<std::shared_ptr<Market>, std::shared_ptr<LiveMarketUpdater>> build();
+	ARQMarket_API std::shared_ptr<LiveMarket> build();
 
 private:
 	std::string m_msgSvcDSH;

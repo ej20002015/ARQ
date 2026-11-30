@@ -8,6 +8,8 @@
 #include <ARQMarket/mktdata_live_store.h>
 #include <ARQMarket/market.h>
 
+#include <utility>
+
 namespace ARQ::MD
 {
 
@@ -100,6 +102,35 @@ private:
 	std::unique_ptr<ISubscription>     m_msgSub;
 	std::vector<MarketUpdateBatch>     m_bufferedUpdates;
 	std::mutex                         m_bufferedUpdatesMutex;
+};
+
+class LiveMarket
+{
+public:
+	using Snapshot = Market::Snapshot;
+
+	explicit LiveMarket( std::shared_ptr<LiveMarketUpdater> updater )
+		: m_updater( std::move( updater ) )
+	{
+		if( !m_updater || !m_updater->market() )
+			throw ARQException( "LiveMarket requires an updater attached to a market" );
+	}
+
+	void start() { m_updater->start(); }
+	void stop()  { m_updater->stop(); }
+
+	[[nodiscard]] std::shared_ptr<const Snapshot> snapshot() const
+	{
+		return m_updater->market()->snapshot();
+	}
+
+	void update( RecordCollection&& records )
+	{
+		m_updater->market()->update( std::move( records ) );
+	}
+
+private:
+	std::shared_ptr<LiveMarketUpdater> m_updater;
 };
 
 }

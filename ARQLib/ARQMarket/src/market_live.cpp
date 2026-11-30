@@ -91,7 +91,7 @@ void LiveMarketUpdater::applyUpdate( MarketUpdateBatch&& updateBatch )
 			return;
 	}
 
-	updateBatch.records.visitVectors( [this, &updateBatch] <c_MktData T> ( std::vector<Record<T>>&newRecords )
+	updateBatch.records.visitVectors( [this, &updateBatch] <c_MktData T> ( std::vector<Record<T>>& newRecords )
 	{
 		// Filter update by TIDSet
 		if( !m_msgTIDSet.empty() && newRecords.size() )

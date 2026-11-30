@@ -58,22 +58,17 @@ protected:
 // LiveMarketBuilder Tests
 // ---------------------------------------------------------
 
-TEST_F( LiveMarketBuilderTest, BuildsValidMarketAndUpdater )
+TEST_F( LiveMarketBuilderTest, BuildsValidLiveMarket )
 {
     LiveMarketBuilder builder;
 
-    // Use structured binding to unpack the pair
-    auto [mkt, updater] = builder
+    auto liveMarket = builder
         .fromSource( "MOCK_REDIS_SRC", MarketName( "PROD_FX" ) )
         .withMessagingFeed( "MOCK_NATS_SVC" )
         .build();
 
-    // 1. Assert objects were actually created
-    ASSERT_NE( mkt, nullptr );
-    ASSERT_NE( updater, nullptr );
-
-    // 2. Assert wiring: The updater must hold a reference to the EXACT SAME market
-    EXPECT_EQ( updater->market(), mkt );
+    ASSERT_NE( liveMarket, nullptr );
+    EXPECT_NE( liveMarket->snapshot(), nullptr );
 }
 
 TEST_F( LiveMarketBuilderTest, BuildsWithTIDSetFilters )
@@ -85,15 +80,14 @@ TEST_F( LiveMarketBuilderTest, BuildsWithTIDSetFilters )
 
     LiveMarketBuilder builder;
 
-    auto [mkt, updater] = builder
+    auto liveMarket = builder
         .fromSource( "MOCK_REDIS_SRC", MarketName( "PROD_FX", Date( Year( 2026 ), Month( 5 ), Day( 17 ) ) ) )
         // Pass the TIDSet into the messaging feed
         .withMessagingFeed( "MOCK_NATS_SVC", filterSet )
         .build();
 
-    ASSERT_NE( mkt, nullptr );
-    ASSERT_NE( updater, nullptr );
-    EXPECT_EQ( updater->market(), mkt );
+    ASSERT_NE( liveMarket, nullptr );
+    EXPECT_NE( liveMarket->snapshot(), nullptr );
 }
 
 TEST_F( LiveMarketBuilderTest, BuildsWithoutBaselineSource )
@@ -102,13 +96,12 @@ TEST_F( LiveMarketBuilderTest, BuildsWithoutBaselineSource )
 
     // We should be able to build a completely empty market purely from a stream,
     // bypassing fromSource() entirely.
-    auto [mkt, updater] = builder
+    auto liveMarket = builder
         .withMessagingFeed( "MOCK_NATS_SVC", TIDSet(), MarketName( "NEW_LISTINGS" ) )
         .build();
 
-    ASSERT_NE( mkt, nullptr );
-    ASSERT_NE( updater, nullptr );
-    EXPECT_EQ( updater->market(), mkt );
+    ASSERT_NE( liveMarket, nullptr );
+    EXPECT_NE( liveMarket->snapshot(), nullptr );
 }
 
 TEST_F( LiveMarketBuilderTest, BuildThrowsIfMessagingFeedNotSpecified )

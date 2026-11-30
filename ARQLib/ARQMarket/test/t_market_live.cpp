@@ -40,7 +40,7 @@ public:
     std::string_view getTopic() { return ""; }
     bool             isValid() { return true; }
     SubStats         getStats() { return SubStats{}; }
-    void             unsubscribe() {}
+    MOCK_METHOD( void, unsubscribe, (), ( override ) );
     void             drain( const std::chrono::milliseconds ) {}
 };
 
@@ -372,4 +372,71 @@ TEST_F( LiveMarketUpdaterTest, HandlesDeserialisationFailureGracefully )
 
     // Assert: Market remains completely untouched
     EXPECT_FALSE( market->snapshot()->get<FXRate>( "EUR" ) );
+}
+
+class LiveMarketTest : public LiveMarketUpdaterTest
+{
+};
+
+TEST_F( LiveMarketTest, WrapsExistingUpdaterAndSharesMarketUpdates )
+{
+    RecordCollection initialRecords;
+    initialRecords.get<Record<FXRate>>().push_back( makeFXRecord( "EUR", 1.05, 100 ) );
+    market->update( std::move( initialRecords ) );
+
+    auto updater = LiveMarketUpdater::create( LiveMarketUpdater::Params{
+        market, "", "MOCK_NATS", MarketName( "PROD_FX" ), TIDSet(), TIDSet()
+    } );
+    updater->start();
+    LiveMarket liveMarket( updater );
+    const auto originalSnapshot = liveMarket.snapshot();
+    EXPECT_EQ( originalSnapshot, market->snapshot() );
+
+    RecordCollection manualRecords;
+    manualRecords.get<Record<FXRate>>().push_back( makeFXRecord( "EUR", 1.08, 200 ) );
+    liveMarket.update( std::move( manualRecords ) );
+    const auto updatedSnapshot = liveMarket.snapshot();
+    EXPECT_EQ( updatedSnapshot, market->snapshot() );
+    ASSERT_TRUE( updatedSnapshot->get<FXRate>( "EUR" ) );
+    EXPECT_DOUBLE_EQ( updatedSnapshot->get<FXRate>( "EUR" )->data.mid, 1.08 );
+    ASSERT_TRUE( originalSnapshot->get<FXRate>( "EUR" ) );
+    EXPECT_DOUBLE_EQ( originalSnapshot->get<FXRate>( "EUR" )->data.mid, 1.05 );
+
+    updater.reset();
+    nextBatchToReturn.sourcePosition = {
+        StreamTopicPartition{ "ARQ.MktData.Current.FXR", 0 }, 1
+    };
+    nextBatchToReturn.records.get<Record<FXRate>>().push_back( makeFXRecord( "EUR", 1.09, 300 ) );
+    ASSERT_NE( activeHandler, nullptr );
+    activeHandler->onMsg( Message{} );
+
+    const auto liveSnapshot = liveMarket.snapshot();
+    EXPECT_EQ( liveSnapshot, market->snapshot() );
+    ASSERT_TRUE( liveSnapshot->get<FXRate>( "EUR" ) );
+    EXPECT_DOUBLE_EQ( liveSnapshot->get<FXRate>( "EUR" )->data.mid, 1.09 );
+}
+
+TEST_F( LiveMarketTest, ForwardsStartAndStop )
+{
+    auto subscription = std::make_unique<MockSubscription>();
+    EXPECT_CALL( *subscription, unsubscribe() ).Times( 1 );
+    EXPECT_CALL( *mockMsgSvc, subscribe( std::string_view( "ARQ.MktData.Current.PROD_FX" ), _ ) )
+        .WillOnce( Invoke( [&] ( std::string_view, std::shared_ptr<ISubscriptionHandler> handler )
+        {
+            activeHandler = std::move( handler );
+            return std::move( subscription );
+        } ) );
+
+    auto updater = LiveMarketUpdater::create( LiveMarketUpdater::Params{
+        market, "", "MOCK_NATS", MarketName( "PROD_FX" ), TIDSet(), TIDSet()
+    } );
+    LiveMarket liveMarket( updater );
+    liveMarket.start();
+    ASSERT_NE( activeHandler, nullptr );
+    liveMarket.stop();
+}
+
+TEST_F( LiveMarketTest, RejectsNullUpdater )
+{
+    EXPECT_THROW( LiveMarket( nullptr ), ARQException );
 }

@@ -12,7 +12,7 @@ LiveMarketBuilder& LiveMarketBuilder::withMessagingFeed( const std::string_view 
     return *this;
 }
 
-std::pair<std::shared_ptr<Market>, std::shared_ptr<LiveMarketUpdater>> LiveMarketBuilder::build()
+std::shared_ptr<LiveMarket> LiveMarketBuilder::build()
 {
     if( m_msgSvcDSH.empty() )
         throw ARQException( "Cannot build live market without specifying a messaging feed" );
@@ -31,7 +31,7 @@ std::pair<std::shared_ptr<Market>, std::shared_ptr<LiveMarketUpdater>> LiveMarke
         .msgTIDSet    = m_msgTIDSet
     } );
 
-    return std::make_pair( std::move( mkt ), std::move( updater ) );
+    return std::make_shared<LiveMarket>( std::move( updater ) );
 }
 
 }
