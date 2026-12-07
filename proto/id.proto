@@ -3,5 +3,5 @@ package ARQ.Proto.ID;
 
 message UUID
 {
-    string id = 1;
+    optional string id = 1;
 }

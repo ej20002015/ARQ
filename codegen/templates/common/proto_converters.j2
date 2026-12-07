@@ -1,0 +1,63 @@
+{#
+  Macros that convert the members of a message between its C++ struct and its Protobuf form.
+  `arq` and `proto` are C++ expressions ending in the member access operator, e.g. "obj." or "ptr->".
+#}
+
+{% macro to_proto_value(member, arq, move) -%}
+{%- set value = ('*' if member.optional else '') + arq + member.name -%}
+{%- if member.type == 'datetime' -%}
+{{ arq }}{{ member.name }}{{ '->' if member.optional else '.' }}microsecondsSinceEpoch()
+{%- elif move and member.type == 'string' -%}
+std::move( {{ value }} )
+{%- else -%}
+{{ value }}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro to_proto(message, arq, proto, move=false) %}
+{% for member in message.members %}
+{% set field = member.name | snake_case %}
+{% if member.is_message_type %}
+    ARQ::Proto::toProto( {{ arq }}{{ member.name }}, {{ proto }}mutable_{{ field }}() );
+{% elif member.optional %}
+    if( {{ arq }}{{ member.name }} )
+        {{ proto }}set_{{ field }}( {{ to_proto_value(member, arq, move) }} );
+{% else %}
+    {{ proto }}set_{{ field }}( {{ to_proto_value(member, arq, move) }} );
+{% endif %}
+{% endfor %}
+{% endmacro %}
+
+{% macro require_fields(message, proto) %}
+{% for member in message.members if not member.optional %}
+    requireField( {{ proto }}has_{{ member.name | snake_case }}(), "{{ message.name }}", "{{ member.name | snake_case }}" );
+{% endfor %}
+{% endmacro %}
+
+{% macro from_proto_value(member, proto, move) -%}
+{%- set field = member.name | snake_case -%}
+{%- if member.is_message_type -%}
+ARQ::Proto::fromProto( {{ proto }}{{ field }}() )
+{%- elif member.type == 'datetime' -%}
+Time::DateTime( Time::Microseconds( {{ proto }}{{ field }}() ) )
+{%- elif move and member.type == 'string' -%}
+std::move( *{{ proto }}mutable_{{ field }}() )
+{%- else -%}
+{{ proto }}{{ field }}()
+{%- endif -%}
+{%- endmacro %}
+
+{# Designated initialisers for every member, in declaration order. #}
+{% macro from_proto_initialisers(message, proto, types, move=false) %}
+{% set width = message.members | map(attribute='name') | map('length') | max %}
+{% for member in message.members %}
+{% set value = from_proto_value(member, proto, move) %}
+{% if types[member.type] is defined and types[member.type].narrowed_from_protobuf %}
+{% set value = 'static_cast<' + types[member.type].cpp + '>( ' + value + ' )' %}
+{% endif %}
+{% if member.optional %}
+{% set value = proto + 'has_' + (member.name | snake_case) + '() ? std::optional<' + types[member.type].cpp + '>( ' + value + ' ) : std::nullopt' %}
+{% endif %}
+        .{{ member.name.ljust(width) }} = {{ value }}{{ '' if loop.last else ',' }}
+{% endfor %}
+{% endmacro %}

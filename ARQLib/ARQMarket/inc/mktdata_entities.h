@@ -49,19 +49,19 @@ struct MemberInfo
     bool             isOptional;
 };
 
-/// Metadata header common to all Market Data records
+/// Metadata header common to all Market Data records.
 struct RecordHeader
 {
-    /// The instrument-specific identifier that, when combined with the Type, forms the globally unique key for this record (e.g., a ticker, ISIN, or curve name)
-    std::string       id;
-    /// The point-in-time when the market data was effective
-    Time::DateTime    asofTs;
-    /// Indicates if the record is still active - defaults to true
-    bool              isActive = true;
-    /// The timestamp of the last update to this record
-    Time::DateTime    lastUpdatedTs;
-    /// The user who last updated the record
-    std::string       lastUpdatedBy;
+    /// The instrument-specific identifier that, when combined with the Type, forms the globally unique key for this record (e.g., a ticker, ISIN, or curve name).
+    std::string    id;
+    /// The point-in-time when the market data was effective.
+    Time::DateTime asofTs;
+    /// Indicates if the record is still active.
+    bool           isActive = true;
+    /// The timestamp of the last update to this record.
+    Time::DateTime lastUpdatedTs;
+    /// The user who last updated the record.
+    std::string    lastUpdatedBy;
 };
 
 /// The generic storage container for all Market Data entities

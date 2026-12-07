@@ -3,12 +3,12 @@ package ARQ.Proto;
 
 message StreamTopicPartition
 {
-    string topic     = 1;
-    int32  partition = 2;
+    optional string topic     = 1;
+    optional int32  partition = 2;
 }
 
 message StreamTopicPartitionOffset
 {
     StreamTopicPartition topic_partition = 1;
-    int64                offset          = 2;
+    optional int64       offset          = 2;
 }

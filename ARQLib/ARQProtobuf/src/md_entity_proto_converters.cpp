@@ -25,33 +25,33 @@ void toProto( const ARQ::MD::FXRate& arqEntity, FXRate* const protoEntity )
 
 void toProto( ARQ::MD::FXRate&& arqEntity, FXRate* const protoEntity )
 {
-    protoEntity->set_mid( std::move( arqEntity.mid ) );
-    protoEntity->set_bid( std::move( arqEntity.bid ) );
-    protoEntity->set_ask( std::move( arqEntity.ask ) );
+    protoEntity->set_mid( arqEntity.mid );
+    protoEntity->set_bid( arqEntity.bid );
+    protoEntity->set_ask( arqEntity.ask );
 }
 
 ARQ::MD::FXRate fromProto( const FXRate& protoEntity )
 {
-    ARQ::MD::FXRate arqEntity;
     requireField( protoEntity.has_mid(), "FXRate", "mid" );
-    arqEntity.mid = protoEntity.mid();
     requireField( protoEntity.has_bid(), "FXRate", "bid" );
-    arqEntity.bid = protoEntity.bid();
     requireField( protoEntity.has_ask(), "FXRate", "ask" );
-    arqEntity.ask = protoEntity.ask();
-    return arqEntity;
+    return {
+        .mid = protoEntity.mid(),
+        .bid = protoEntity.bid(),
+        .ask = protoEntity.ask()
+    };
 }
 
 ARQ::MD::FXRate fromProto( FXRate&& protoEntity )
 {
-    ARQ::MD::FXRate arqEntity;
     requireField( protoEntity.has_mid(), "FXRate", "mid" );
-    arqEntity.mid = protoEntity.mid();
     requireField( protoEntity.has_bid(), "FXRate", "bid" );
-    arqEntity.bid = protoEntity.bid();
     requireField( protoEntity.has_ask(), "FXRate", "ask" );
-    arqEntity.ask = protoEntity.ask();
-    return arqEntity;
+    return {
+        .mid = protoEntity.mid(),
+        .bid = protoEntity.bid(),
+        .ask = protoEntity.ask()
+    };
 }
 
 // --- Converters for EQPrice ---
@@ -70,52 +70,52 @@ void toProto( const ARQ::MD::EQPrice& arqEntity, EQPrice* const protoEntity )
 
 void toProto( ARQ::MD::EQPrice&& arqEntity, EQPrice* const protoEntity )
 {
-    protoEntity->set_last( std::move( arqEntity.last ) );
-    protoEntity->set_bid( std::move( arqEntity.bid ) );
-    protoEntity->set_ask( std::move( arqEntity.ask ) );
-    protoEntity->set_open( std::move( arqEntity.open ) );
-    protoEntity->set_close( std::move( arqEntity.close ) );
-    protoEntity->set_volume( std::move( arqEntity.volume ) );
+    protoEntity->set_last( arqEntity.last );
+    protoEntity->set_bid( arqEntity.bid );
+    protoEntity->set_ask( arqEntity.ask );
+    protoEntity->set_open( arqEntity.open );
+    protoEntity->set_close( arqEntity.close );
+    protoEntity->set_volume( arqEntity.volume );
     if( arqEntity.vwap )
-        protoEntity->set_vwap( std::move( *arqEntity.vwap ) );
+        protoEntity->set_vwap( *arqEntity.vwap );
 }
 
 ARQ::MD::EQPrice fromProto( const EQPrice& protoEntity )
 {
-    ARQ::MD::EQPrice arqEntity;
     requireField( protoEntity.has_last(), "EQPrice", "last" );
-    arqEntity.last = protoEntity.last();
     requireField( protoEntity.has_bid(), "EQPrice", "bid" );
-    arqEntity.bid = protoEntity.bid();
     requireField( protoEntity.has_ask(), "EQPrice", "ask" );
-    arqEntity.ask = protoEntity.ask();
     requireField( protoEntity.has_open(), "EQPrice", "open" );
-    arqEntity.open = protoEntity.open();
     requireField( protoEntity.has_close(), "EQPrice", "close" );
-    arqEntity.close = protoEntity.close();
     requireField( protoEntity.has_volume(), "EQPrice", "volume" );
-    arqEntity.volume = protoEntity.volume();
-    arqEntity.vwap = protoEntity.has_vwap() ? std::optional<double>( protoEntity.vwap() ) : std::nullopt;
-    return arqEntity;
+    return {
+        .last   = protoEntity.last(),
+        .bid    = protoEntity.bid(),
+        .ask    = protoEntity.ask(),
+        .open   = protoEntity.open(),
+        .close  = protoEntity.close(),
+        .volume = protoEntity.volume(),
+        .vwap   = protoEntity.has_vwap() ? std::optional<double>( protoEntity.vwap() ) : std::nullopt
+    };
 }
 
 ARQ::MD::EQPrice fromProto( EQPrice&& protoEntity )
 {
-    ARQ::MD::EQPrice arqEntity;
     requireField( protoEntity.has_last(), "EQPrice", "last" );
-    arqEntity.last = protoEntity.last();
     requireField( protoEntity.has_bid(), "EQPrice", "bid" );
-    arqEntity.bid = protoEntity.bid();
     requireField( protoEntity.has_ask(), "EQPrice", "ask" );
-    arqEntity.ask = protoEntity.ask();
     requireField( protoEntity.has_open(), "EQPrice", "open" );
-    arqEntity.open = protoEntity.open();
     requireField( protoEntity.has_close(), "EQPrice", "close" );
-    arqEntity.close = protoEntity.close();
     requireField( protoEntity.has_volume(), "EQPrice", "volume" );
-    arqEntity.volume = protoEntity.volume();
-    arqEntity.vwap = protoEntity.has_vwap() ? std::optional<double>( protoEntity.vwap() ) : std::nullopt;
-    return arqEntity;
+    return {
+        .last   = protoEntity.last(),
+        .bid    = protoEntity.bid(),
+        .ask    = protoEntity.ask(),
+        .open   = protoEntity.open(),
+        .close  = protoEntity.close(),
+        .volume = protoEntity.volume(),
+        .vwap   = protoEntity.has_vwap() ? std::optional<double>( protoEntity.vwap() ) : std::nullopt
+    };
 }
 
 
@@ -129,53 +129,53 @@ ARQ::MD::EQPrice fromProto( EQPrice&& protoEntity )
 
 void toProto( const ARQ::MD::RecordHeader& arqRecordHeader, RecordHeader* const protoRecordHeader )
 {
-	protoRecordHeader->set_id( arqRecordHeader.id );
-	protoRecordHeader->set_asof_ts( arqRecordHeader.asofTs.microsecondsSinceEpoch() );
-	protoRecordHeader->set_is_active( arqRecordHeader.isActive );
-	protoRecordHeader->set_last_updated_ts( arqRecordHeader.lastUpdatedTs.microsecondsSinceEpoch() );
-	protoRecordHeader->set_last_updated_by( arqRecordHeader.lastUpdatedBy );
+    protoRecordHeader->set_id( arqRecordHeader.id );
+    protoRecordHeader->set_asof_ts( arqRecordHeader.asofTs.microsecondsSinceEpoch() );
+    protoRecordHeader->set_is_active( arqRecordHeader.isActive );
+    protoRecordHeader->set_last_updated_ts( arqRecordHeader.lastUpdatedTs.microsecondsSinceEpoch() );
+    protoRecordHeader->set_last_updated_by( arqRecordHeader.lastUpdatedBy );
 }
 
 void toProto( ARQ::MD::RecordHeader&& arqRecordHeader, RecordHeader* const protoRecordHeader )
 {
     protoRecordHeader->set_id( std::move( arqRecordHeader.id ) );
-	protoRecordHeader->set_asof_ts( arqRecordHeader.asofTs.microsecondsSinceEpoch() );
-	protoRecordHeader->set_is_active( arqRecordHeader.isActive );
-	protoRecordHeader->set_last_updated_ts( arqRecordHeader.lastUpdatedTs.microsecondsSinceEpoch() );
-	protoRecordHeader->set_last_updated_by( std::move( arqRecordHeader.lastUpdatedBy ) );
+    protoRecordHeader->set_asof_ts( arqRecordHeader.asofTs.microsecondsSinceEpoch() );
+    protoRecordHeader->set_is_active( arqRecordHeader.isActive );
+    protoRecordHeader->set_last_updated_ts( arqRecordHeader.lastUpdatedTs.microsecondsSinceEpoch() );
+    protoRecordHeader->set_last_updated_by( std::move( arqRecordHeader.lastUpdatedBy ) );
 }
 
 static void requireRecordHeaderFields( const RecordHeader& protoRecordHeader )
 {
-	requireField( protoRecordHeader.has_id(), "MD RecordHeader", "id" );
-	requireField( protoRecordHeader.has_asof_ts(), "MD RecordHeader", "asof_ts" );
-	requireField( protoRecordHeader.has_is_active(), "MD RecordHeader", "is_active" );
-	requireField( protoRecordHeader.has_last_updated_ts(), "MD RecordHeader", "last_updated_ts" );
-	requireField( protoRecordHeader.has_last_updated_by(), "MD RecordHeader", "last_updated_by" );
+    requireField( protoRecordHeader.has_id(), "RecordHeader", "id" );
+    requireField( protoRecordHeader.has_asof_ts(), "RecordHeader", "asof_ts" );
+    requireField( protoRecordHeader.has_is_active(), "RecordHeader", "is_active" );
+    requireField( protoRecordHeader.has_last_updated_ts(), "RecordHeader", "last_updated_ts" );
+    requireField( protoRecordHeader.has_last_updated_by(), "RecordHeader", "last_updated_by" );
 }
 
 ARQ::MD::RecordHeader fromProto( const RecordHeader& protoRecordHeader )
 {
     requireRecordHeaderFields( protoRecordHeader );
     return {
-		.id            = protoRecordHeader.id(),
-		.asofTs        = Time::DateTime( Time::Microseconds( protoRecordHeader.asof_ts() ) ),
-		.isActive      = protoRecordHeader.is_active(),
-		.lastUpdatedTs = Time::DateTime( Time::Microseconds( protoRecordHeader.last_updated_ts() ) ),
-		.lastUpdatedBy = protoRecordHeader.last_updated_by()
-	};
+        .id            = protoRecordHeader.id(),
+        .asofTs        = Time::DateTime( Time::Microseconds( protoRecordHeader.asof_ts() ) ),
+        .isActive      = protoRecordHeader.is_active(),
+        .lastUpdatedTs = Time::DateTime( Time::Microseconds( protoRecordHeader.last_updated_ts() ) ),
+        .lastUpdatedBy = protoRecordHeader.last_updated_by()
+    };
 }
 
 ARQ::MD::RecordHeader fromProto( RecordHeader&& protoRecordHeader )
 {
     requireRecordHeaderFields( protoRecordHeader );
     return {
-		.id            = std::move( *protoRecordHeader.mutable_id() ),
-		.asofTs        = Time::DateTime( Time::Microseconds( protoRecordHeader.asof_ts() ) ),
-		.isActive      = protoRecordHeader.is_active(),
-		.lastUpdatedTs = Time::DateTime( Time::Microseconds( protoRecordHeader.last_updated_ts() ) ),
-		.lastUpdatedBy = std::move( *protoRecordHeader.mutable_last_updated_by() )
-	};
+        .id            = std::move( *protoRecordHeader.mutable_id() ),
+        .asofTs        = Time::DateTime( Time::Microseconds( protoRecordHeader.asof_ts() ) ),
+        .isActive      = protoRecordHeader.is_active(),
+        .lastUpdatedTs = Time::DateTime( Time::Microseconds( protoRecordHeader.last_updated_ts() ) ),
+        .lastUpdatedBy = std::move( *protoRecordHeader.mutable_last_updated_by() )
+    };
 }
 
 // --- Converters for RecordCollection ---

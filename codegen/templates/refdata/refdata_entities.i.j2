@@ -53,19 +53,14 @@ struct MemberInfo
     bool             isOptional;
 };
 
-/// Metadata header common to all Reference Data records
+/// {{ header.comment }}
 struct RecordHeader
 {
-    /// The immutable, globally unique system identifier (Machine Key)
-    ID::UUID       uuid;
-    /// Indicates if the record is still active - defaults to true
-    bool           isActive = true;
-    /// The timestamp of the last update to this record
-    Time::DateTime lastUpdatedTs;
-    /// The user who last updated the record
-    std::string    lastUpdatedBy;
-    /// Optimistic Concurrency Control (OCC) version number
-    uint32_t       version;
+{% set type_width = header.members | map(attribute='cpp_storage_type') | map('length') | max %}
+{% for member in header.members %}
+    /// {{ member.comment }}
+    {{ member.cpp_storage_type.ljust(type_width) }} {{ member.name }}{{ ' = ' + member.cpp_default if member.cpp_default }};
+{% endfor %}
 };
 
 /// The generic storage container for all Reference Data entities

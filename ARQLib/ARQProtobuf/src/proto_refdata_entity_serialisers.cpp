@@ -5,6 +5,7 @@
 
 #include <ARQUtils/id.h>
 #include <ARQProtobuf/rd_entity_proto_converters.h>
+#include <ARQProtobuf/misc_type_proto_converters.h>
 #include "helpers.h"
 #include <ARQProtobuf/field_presence.h>
 
@@ -28,37 +29,34 @@ void registerRefDataEntitySerialisers( Serialiser& serialiser )
 template<typename ProtoType>
 void setRecordHeaderFields( ProtoType& protoObj, const ARQ::RD::RecordHeader& arqRecordHeader )
 {
-	ARQ::Proto::RD::RecordHeader* const recordHeaderPtr = protoObj.mutable_header();
+    ARQ::Proto::RD::RecordHeader* const recordHeaderPtr = protoObj.mutable_header();
 
-    ARQ::Proto::ID::UUID* uuidPtr = recordHeaderPtr->mutable_uuid();
-    std::string* uuidBufPtr = uuidPtr->mutable_id();
-    *uuidBufPtr = arqRecordHeader.uuid.toString();
-
-	recordHeaderPtr->set_is_active( arqRecordHeader.isActive );
-	recordHeaderPtr->set_last_updated_ts( arqRecordHeader.lastUpdatedTs.microsecondsSinceEpoch() );
-	recordHeaderPtr->set_last_updated_by( arqRecordHeader.lastUpdatedBy );
-	recordHeaderPtr->set_version( arqRecordHeader.version );
+    ARQ::Proto::toProto( arqRecordHeader.uuid, recordHeaderPtr->mutable_uuid() );
+    recordHeaderPtr->set_is_active( arqRecordHeader.isActive );
+    recordHeaderPtr->set_last_updated_ts( arqRecordHeader.lastUpdatedTs.microsecondsSinceEpoch() );
+    recordHeaderPtr->set_last_updated_by( arqRecordHeader.lastUpdatedBy );
+    recordHeaderPtr->set_version( arqRecordHeader.version );
 }
 
 template<typename ProtoType>
 ARQ::RD::RecordHeader getRecordHeaderFromProto( ProtoType& protoObj )
 {
-	ARQ::Proto::RD::RecordHeader* const protoHeaderPtr = protoObj.mutable_header();
+    ARQ::Proto::RD::RecordHeader* const protoHeaderPtr = protoObj.mutable_header();
 
-	requireField( protoObj.has_header(), "RD Record", "header" );
-	requireField( protoHeaderPtr->has_uuid(), "RD RecordHeader", "uuid" );
-	requireField( protoHeaderPtr->has_is_active(), "RD RecordHeader", "is_active" );
-	requireField( protoHeaderPtr->has_last_updated_ts(), "RD RecordHeader", "last_updated_ts" );
-	requireField( protoHeaderPtr->has_last_updated_by(), "RD RecordHeader", "last_updated_by" );
-	requireField( protoHeaderPtr->has_version(), "RD RecordHeader", "version" );
+    requireField( protoObj.has_header(), "RD Record", "header" );
+    requireField( protoHeaderPtr->has_uuid(), "RecordHeader", "uuid" );
+    requireField( protoHeaderPtr->has_is_active(), "RecordHeader", "is_active" );
+    requireField( protoHeaderPtr->has_last_updated_ts(), "RecordHeader", "last_updated_ts" );
+    requireField( protoHeaderPtr->has_last_updated_by(), "RecordHeader", "last_updated_by" );
+    requireField( protoHeaderPtr->has_version(), "RecordHeader", "version" );
 
-	return {
-		.uuid          = ARQ::ID::UUID::fromString( protoHeaderPtr->uuid().id() ),
-		.isActive      = protoHeaderPtr->is_active(),
-		.lastUpdatedTs = Time::DateTime( Time::Microseconds( protoHeaderPtr->last_updated_ts() ) ),
-		.lastUpdatedBy = std::move( *protoHeaderPtr->mutable_last_updated_by() ),
-		.version       = protoHeaderPtr->version()
-	};
+    return {
+        .uuid          = ARQ::Proto::fromProto( protoHeaderPtr->uuid() ),
+        .isActive      = protoHeaderPtr->is_active(),
+        .lastUpdatedTs = Time::DateTime( Time::Microseconds( protoHeaderPtr->last_updated_ts() ) ),
+        .lastUpdatedBy = std::move( *protoHeaderPtr->mutable_last_updated_by() ),
+        .version       = protoHeaderPtr->version()
+    };
 }
 
 /*

@@ -64,18 +64,18 @@ struct MemberInfo
     bool             isOptional;
 };
 
-/// Metadata header common to all Reference Data records
+/// Metadata header common to all Reference Data records.
 struct RecordHeader
 {
-    /// The immutable, globally unique system identifier (Machine Key)
+    /// The immutable, globally unique system identifier (Machine Key).
     ID::UUID       uuid;
-    /// Indicates if the record is still active - defaults to true
+    /// Indicates if the record is still active.
     bool           isActive = true;
-    /// The timestamp of the last update to this record
+    /// The timestamp of the last update to this record.
     Time::DateTime lastUpdatedTs;
-    /// The user who last updated the record
+    /// The user who last updated the record.
     std::string    lastUpdatedBy;
-    /// Optimistic Concurrency Control (OCC) version number
+    /// Optimistic Concurrency Control (OCC) version number.
     uint32_t       version;
 };
 

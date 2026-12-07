@@ -4,15 +4,20 @@
 syntax = "proto3";
 package ARQ.Proto.MD;
 
-// Metadata header common to all Market Data records
+// Metadata header common to all Market Data records.
 message RecordHeader
 {
+    /// The instrument-specific identifier that, when combined with the Type, forms the globally unique key for this record (e.g., a ticker, ISIN, or curve name).
     optional string id = 1;
+    /// The point-in-time when the market data was effective.
     optional uint64 asof_ts = 2;
+    /// Indicates if the record is still active.
     optional bool is_active = 3;
+    /// The timestamp of the last update to this record.
     optional uint64 last_updated_ts = 4;
+    /// The user who last updated the record.
     optional string last_updated_by = 5;
-};
+}
 
 /*
 ================== Entity Messages ==================
