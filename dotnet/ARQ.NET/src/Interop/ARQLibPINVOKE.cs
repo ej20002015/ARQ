@@ -971,12 +971,6 @@ class ARQLibPINVOKE {
   [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_delete_ARQ_RD_RecordHeader")]
   public static extern void delete_ARQ_RD_RecordHeader(global::System.Runtime.InteropServices.HandleRef jarg1);
 
-  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_Currency_uuid_set")]
-  public static extern void ARQ_RD_Currency_uuid_set(global::System.Runtime.InteropServices.HandleRef jarg1, global::System.Runtime.InteropServices.HandleRef jarg2);
-
-  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_Currency_uuid_get")]
-  public static extern global::System.IntPtr ARQ_RD_Currency_uuid_get(global::System.Runtime.InteropServices.HandleRef jarg1);
-
   [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_Currency_ccyID_set")]
   public static extern void ARQ_RD_Currency_ccyID_set(global::System.Runtime.InteropServices.HandleRef jarg1, string jarg2);
 
@@ -1024,12 +1018,6 @@ class ARQLibPINVOKE {
 
   [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_delete_ARQ_RD_CurrencyRecord")]
   public static extern void delete_ARQ_RD_CurrencyRecord(global::System.Runtime.InteropServices.HandleRef jarg1);
-
-  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_User_uuid_set")]
-  public static extern void ARQ_RD_User_uuid_set(global::System.Runtime.InteropServices.HandleRef jarg1, global::System.Runtime.InteropServices.HandleRef jarg2);
-
-  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_User_uuid_get")]
-  public static extern global::System.IntPtr ARQ_RD_User_uuid_get(global::System.Runtime.InteropServices.HandleRef jarg1);
 
   [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_User_userID_set")]
   public static extern void ARQ_RD_User_userID_set(global::System.Runtime.InteropServices.HandleRef jarg1, string jarg2);

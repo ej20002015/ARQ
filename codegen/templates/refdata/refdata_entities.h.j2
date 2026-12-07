@@ -164,8 +164,6 @@ struct Record
 /// {{ entity.comment | default('Represents ' + entity.name + ' reference data.') }}
 struct {{ entity.name }}
 {
-    /// The immutable, globally unique system identifier (Machine Key)
-    ID::UUID uuid;
     {# Loop over the members of the current entity #}
     {% for member in entity.members -%}
     {% if member.comment %}    /// {{ member.comment }}

@@ -25,14 +25,12 @@ using namespace ARQ;
 // 		uint8_t settlementDays;*/
 
 // 		cmd.data = {
-// 			.uuid = ID::UUID::create(),
 // 			.ccyID = "JPY",
 // 			.name = "Japanese Yen",
 // 			.decimalPlaces = 2,
 // 			.settlementDays = 2
 // 		};
 
-// 		cmd.targetUUID = cmd.data.uuid;
 // 		cmd.expectedVersion = 0;
 // 		cmd.updatedBy = "ejames";
 

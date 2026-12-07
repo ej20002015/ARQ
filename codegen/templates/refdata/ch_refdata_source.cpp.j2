@@ -88,8 +88,7 @@ std::vector<ARQ::RD::Record<ARQ::RD::{{ entity.name }}>> CHEntitySource_{{ entit
             for( size_t i = 0; i < block.GetRowCount(); ++i )
             {
                 ARQ::RD::Record<ARQ::RD::{{ entity.name }}> obj;
-				obj.data.uuid = toArqUUID( col_uuid->At( i ) );
-				obj.header.uuid =  obj.data.uuid;
+				obj.header.uuid = toArqUUID( col_uuid->At( i ) );
                 {% for member in entity.members %}
                 {% set arq_conv_start = "Time::DateTime( Time::Microseconds( " if types[member.type].clickhouse == "DateTime64(6)" else "" %}
                 {% set arq_conv_end = " ) )" if types[member.type].clickhouse == "DateTime64(6)" else "" %}

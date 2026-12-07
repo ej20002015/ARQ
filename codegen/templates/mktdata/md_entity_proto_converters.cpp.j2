@@ -7,7 +7,7 @@
 
 #include <ARQProtobuf/md_entity_proto_converters.h>
 
-#include "helpers.h"
+#include <ARQProtobuf/field_presence.h>
 
 namespace ARQ::Proto::MD
 {
@@ -108,8 +108,18 @@ void toProto( ARQ::MD::RecordHeader&& arqRecordHeader, RecordHeader* const proto
 	protoRecordHeader->set_last_updated_by( std::move( arqRecordHeader.lastUpdatedBy ) );
 }
 
+static void requireRecordHeaderFields( const RecordHeader& protoRecordHeader )
+{
+	requireField( protoRecordHeader.has_id(), "MD RecordHeader", "id" );
+	requireField( protoRecordHeader.has_asof_ts(), "MD RecordHeader", "asof_ts" );
+	requireField( protoRecordHeader.has_is_active(), "MD RecordHeader", "is_active" );
+	requireField( protoRecordHeader.has_last_updated_ts(), "MD RecordHeader", "last_updated_ts" );
+	requireField( protoRecordHeader.has_last_updated_by(), "MD RecordHeader", "last_updated_by" );
+}
+
 ARQ::MD::RecordHeader fromProto( const RecordHeader& protoRecordHeader )
 {
+    requireRecordHeaderFields( protoRecordHeader );
     return {
 		.id            = protoRecordHeader.id(),
 		.asofTs        = Time::DateTime( Time::Microseconds( protoRecordHeader.asof_ts() ) ),
@@ -121,6 +131,7 @@ ARQ::MD::RecordHeader fromProto( const RecordHeader& protoRecordHeader )
 
 ARQ::MD::RecordHeader fromProto( RecordHeader&& protoRecordHeader )
 {
+    requireRecordHeaderFields( protoRecordHeader );
     return {
 		.id            = std::move( *protoRecordHeader.mutable_id() ),
 		.asofTs        = Time::DateTime( Time::Microseconds( protoRecordHeader.asof_ts() ) ),

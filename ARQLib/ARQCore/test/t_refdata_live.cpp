@@ -21,7 +21,6 @@ Record<Currency> makeCurrencyRecord( const uint8_t marker, std::string ccyID, st
 	Record<Currency> record;
 	record.header.uuid.bytes.back() = marker;
 	record.header.version           = 1;
-	record.data.uuid                = record.header.uuid;
 	record.data.ccyID               = std::move( ccyID );
 	record.data.name                = std::move( name );
 	return record;

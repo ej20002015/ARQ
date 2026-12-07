@@ -29,7 +29,6 @@ int main( int argc, char* argv[] )
 			cmd.targetUUID = ID::uuidFromStr( targetUUIDStr );
 		else
 			cmd.targetUUID = ID::uuidCreate();
-		cmd.data.uuid = cmd.targetUUID;
 
 		std::cout << "\nuserID: " << std::flush;
 		std::getline( std::cin, cmd.data.userID );

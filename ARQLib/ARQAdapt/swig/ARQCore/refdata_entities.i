@@ -87,8 +87,6 @@ struct Record
 /// Represents an ISO 4217 currency and its conventions.
 struct Currency
 {
-    /// The immutable, globally unique system identifier (Machine Key)
-    ID::UUID uuid;
     /// The 3-letter ISO 4217 currency code (e.g., USD).
     std::string ccyID;
     /// The full currency name (e.g., US Dollar).
@@ -108,8 +106,6 @@ struct Currency
 /// Represents an individual user of the system.
 struct User
 {
-    /// The immutable, globally unique system identifier (Machine Key)
-    ID::UUID uuid;
     /// The unique system user ID.
     std::string userID;
     /// The user's full name for display purposes.

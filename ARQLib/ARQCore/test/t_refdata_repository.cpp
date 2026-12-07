@@ -31,7 +31,6 @@ Record<Currency> makeCurrencyRecord( const uint8_t marker, std::string ccyID, st
 	record.header.uuid          = makeUUID( marker );
 	record.header.lastUpdatedBy = "test-user";
 	record.header.version       = marker;
-	record.data.uuid            = record.header.uuid;
 	record.data.ccyID           = std::move( ccyID );
 	record.data.name            = std::move( name );
 	record.data.decimalPlaces   = 2;
@@ -45,7 +44,6 @@ Record<User> makeUserRecord( const uint8_t marker, std::string userID, std::opti
 	record.header.uuid          = makeUUID( marker );
 	record.header.lastUpdatedBy = "test-user";
 	record.header.version       = marker;
-	record.data.uuid            = record.header.uuid;
 	record.data.userID          = std::move( userID );
 	record.data.fullName        = std::format( "Test User {}", marker );
 	record.data.email           = std::format( "user{}@example.test", marker );

@@ -15,7 +15,6 @@ public:
 	{
 		Record<Currency> record;
 		record.header.uuid.bytes.back() = 1;
-		record.data.uuid                = record.header.uuid;
 		record.data.ccyID               = "GBP";
 		return { record };
 	}

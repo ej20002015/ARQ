@@ -94,7 +94,7 @@ Do not infer implemented capability from directory names, generated schemas, REA
 - Preserve unrelated working-tree changes. Never discard or overwrite user changes.
 - Use `rg`/`rg --files` for repository searches where available.
 - Inspect CMake/package dependencies rather than inferring package relationships from folders.
-- Follow existing formatting and naming unless a deliberate migration is in scope.
+- Follow existing formatting and naming unless a deliberate migration is in scope, and follow [CODE_STYLE.md](CODE_STYLE.md), including its rules on comments.
 - Do not add infrastructure, messaging systems or abstraction layers without identifying the concrete product or operational problem they solve.
 - Update the relevant documentation when changing product scope, architectural boundaries, schema rules or roadmap phase completion.
 - Clearly distinguish implemented functionality, scaffolding, documentation intent and inference in reviews and change descriptions.
