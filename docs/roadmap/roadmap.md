@@ -27,7 +27,17 @@ Stabilise the existing reference-data and market-data foundations before extendi
 
 ## Phase 1 — Establish schema evolution and compatibility
 
-Complete this before introducing durable trade schemas.
+Complete this before introducing durable trade schemas. The agreed design, including the programmer workflow, change catalogue and deployment procedures, is in [Schema evolution design](../design/schema-evolution.md).
+
+### Implementation steps
+
+1. [x] Breaking baseline: explicit entity and field ids, no inline refdata UUID, explicit presence, generator tests and stale-output CI check.
+2. [ ] Generator core refactor into a generic message model with refdata/mktdata profiles; `messages.toml`.
+3. [ ] Resolver, lock files, change classifier, compatibility report and CI gates.
+4. [ ] Generated forward-only ClickHouse migrations with pre/post-deploy phases and the `arq-migrate` applier.
+5. [ ] Field and entity statuses, legacy fields and `upcast()` hooks.
+6. [ ] Golden payload fixtures, forward-compatibility test and `buf breaking`.
+7. [ ] Exercise the representative changes end to end and document the workflow.
 
 ### Compatibility rules
 

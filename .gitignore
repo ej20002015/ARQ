@@ -19,3 +19,6 @@ codegen/script/.codegen_cache.json
 
 # ctest
 Testing/
+
+# Python bytecode
+__pycache__/

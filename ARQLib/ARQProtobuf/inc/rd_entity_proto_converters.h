@@ -11,6 +11,10 @@
 namespace ARQ::Proto::RD
 {
 
+// Note: an entity's UUID is not part of its Protobuf entity message. It is carried by the enclosing
+// record header or command (target_uuid), so these converters neither write nor read the uuid member -
+// callers converting records or commands are responsible for it.
+
 // --- Converters for Currency ---
 
 ARQProtobuf_API void toProto( const ARQ::RD::Currency& arqEntity, Currency* const protoEntity );

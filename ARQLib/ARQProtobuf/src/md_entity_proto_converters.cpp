@@ -3,6 +3,8 @@
 
 #include <ARQProtobuf/md_entity_proto_converters.h>
 
+#include "helpers.h"
+
 namespace ARQ::Proto::MD
 {
 
@@ -31,8 +33,11 @@ void toProto( ARQ::MD::FXRate&& arqEntity, FXRate* const protoEntity )
 ARQ::MD::FXRate fromProto( const FXRate& protoEntity )
 {
     ARQ::MD::FXRate arqEntity;
+    requireField( protoEntity.has_mid(), "FXRate", "mid" );
     arqEntity.mid = protoEntity.mid();
+    requireField( protoEntity.has_bid(), "FXRate", "bid" );
     arqEntity.bid = protoEntity.bid();
+    requireField( protoEntity.has_ask(), "FXRate", "ask" );
     arqEntity.ask = protoEntity.ask();
     return arqEntity;
 }
@@ -40,8 +45,11 @@ ARQ::MD::FXRate fromProto( const FXRate& protoEntity )
 ARQ::MD::FXRate fromProto( FXRate&& protoEntity )
 {
     ARQ::MD::FXRate arqEntity;
+    requireField( protoEntity.has_mid(), "FXRate", "mid" );
     arqEntity.mid = protoEntity.mid();
+    requireField( protoEntity.has_bid(), "FXRate", "bid" );
     arqEntity.bid = protoEntity.bid();
+    requireField( protoEntity.has_ask(), "FXRate", "ask" );
     arqEntity.ask = protoEntity.ask();
     return arqEntity;
 }
@@ -75,11 +83,17 @@ void toProto( ARQ::MD::EQPrice&& arqEntity, EQPrice* const protoEntity )
 ARQ::MD::EQPrice fromProto( const EQPrice& protoEntity )
 {
     ARQ::MD::EQPrice arqEntity;
+    requireField( protoEntity.has_last(), "EQPrice", "last" );
     arqEntity.last = protoEntity.last();
+    requireField( protoEntity.has_bid(), "EQPrice", "bid" );
     arqEntity.bid = protoEntity.bid();
+    requireField( protoEntity.has_ask(), "EQPrice", "ask" );
     arqEntity.ask = protoEntity.ask();
+    requireField( protoEntity.has_open(), "EQPrice", "open" );
     arqEntity.open = protoEntity.open();
+    requireField( protoEntity.has_close(), "EQPrice", "close" );
     arqEntity.close = protoEntity.close();
+    requireField( protoEntity.has_volume(), "EQPrice", "volume" );
     arqEntity.volume = protoEntity.volume();
     arqEntity.vwap = protoEntity.has_vwap() ? std::optional<double>( protoEntity.vwap() ) : std::nullopt;
     return arqEntity;
@@ -88,11 +102,17 @@ ARQ::MD::EQPrice fromProto( const EQPrice& protoEntity )
 ARQ::MD::EQPrice fromProto( EQPrice&& protoEntity )
 {
     ARQ::MD::EQPrice arqEntity;
+    requireField( protoEntity.has_last(), "EQPrice", "last" );
     arqEntity.last = protoEntity.last();
+    requireField( protoEntity.has_bid(), "EQPrice", "bid" );
     arqEntity.bid = protoEntity.bid();
+    requireField( protoEntity.has_ask(), "EQPrice", "ask" );
     arqEntity.ask = protoEntity.ask();
+    requireField( protoEntity.has_open(), "EQPrice", "open" );
     arqEntity.open = protoEntity.open();
+    requireField( protoEntity.has_close(), "EQPrice", "close" );
     arqEntity.close = protoEntity.close();
+    requireField( protoEntity.has_volume(), "EQPrice", "volume" );
     arqEntity.volume = protoEntity.volume();
     arqEntity.vwap = protoEntity.has_vwap() ? std::optional<double>( protoEntity.vwap() ) : std::nullopt;
     return arqEntity;

@@ -12,6 +12,10 @@
 # # The plural form of the name.
 # name_plural = "<StructNamePlural>"
 #
+# # Permanent entity ID. Unique among mktdata entities and never reused, even after the
+# # entity is removed. Also used as the entity's field number in the RecordCollection message.
+# id = <N>
+#
 # # A short, unique uppercase string for identifying this type (e.g., "FXR").
 # type_string = "<TypeString>"
 #
@@ -20,38 +24,42 @@
 #
 # # List of members for this entity.
 # members = [
+#   # 'id' is the member's permanent Protobuf field number. It must be unique within the
+#   # entity and must never be changed or reused. Ids start at 1; declaration order does not matter.
 #   # 'type' must be an alias defined in types.toml (e.g., "string", "double").
-#   { name = "<member2_name>", type = "<type_alias>" },
+#   { id = 1, name = "<member1_name>", type = "<type_alias>" },
 #   # Add an optional comment for each member (e.g., for column comments).
-#   { name = "<member3_name>", type = "<type_alias>", comment = "<A description of this member>" },
+#   { id = 2, name = "<member2_name>", type = "<type_alias>", comment = "<A description of this member>" },
 #   # Add optional = true when the member can be null / absent.
-#   { name = "<member4_name>", type = "<type_alias>", optional = true },
+#   { id = 3, name = "<member3_name>", type = "<type_alias>", optional = true },
 # ]
 # ##
 # ##############################################################################
 
 [[entities]]
+id = 1
 name = "FXRate"
 name_plural = "FXRates"
 type_string = "FXR"
 comment = "Represents a foreign exchange spot rate."
 members = [
-    { name = "mid", type = "double", comment = "The mid-market rate." },
-    { name = "bid", type = "double", comment = "The price at which a market maker is willing to buy." },
-    { name = "ask", type = "double", comment = "The price at which a market maker is willing to sell." },
+    { id = 1, name = "mid", type = "double", comment = "The mid-market rate." },
+    { id = 2, name = "bid", type = "double", comment = "The price at which a market maker is willing to buy." },
+    { id = 3, name = "ask", type = "double", comment = "The price at which a market maker is willing to sell." },
 ]
 
 [[entities]]
+id = 2
 name = "EQPrice"
 name_plural = "EQPrices"
 type_string = "EQP"
 comment = "Represents pricing information for an equity."
 members = [
-    { name = "last",   type = "double", comment = "The price of the last executed trade." },
-    { name = "bid",    type = "double", comment = "The highest price a buyer is willing to pay." },
-    { name = "ask",    type = "double", comment = "The lowest price a seller is willing to accept." },
-    { name = "open",   type = "double", comment = "The opening price for the current trading session." },
-    { name = "close",  type = "double", comment = "The closing price from the previous trading session." },
-    { name = "volume", type = "int64",  comment = "The cumulative volume for the current trading session." },
-    { name = "vwap",   type = "double", comment = "The volume-weighted average price for the current trading session, if available.", optional = true },
+    { id = 1, name = "last",   type = "double", comment = "The price of the last executed trade." },
+    { id = 2, name = "bid",    type = "double", comment = "The highest price a buyer is willing to pay." },
+    { id = 3, name = "ask",    type = "double", comment = "The lowest price a seller is willing to accept." },
+    { id = 4, name = "open",   type = "double", comment = "The opening price for the current trading session." },
+    { id = 5, name = "close",  type = "double", comment = "The closing price from the previous trading session." },
+    { id = 6, name = "volume", type = "int64",  comment = "The cumulative volume for the current trading session." },
+    { id = 7, name = "vwap",   type = "double", comment = "The volume-weighted average price for the current trading session, if available.", optional = true },
 ]

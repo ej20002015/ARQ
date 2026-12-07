@@ -24,6 +24,40 @@ class CodeGenerationError(Exception):
     pass
 
 
+# Protobuf field-number limits (https://protobuf.dev/programming-guides/proto3/#assigning)
+PROTOBUF_MAX_FIELD_NUMBER = 536_870_911
+PROTOBUF_RESERVED_RANGE = range(19_000, 20_000)
+
+
+def validate_ids(items: List[Tuple[str, Any]], owner: str, what: str) -> None:
+    """Validate a set of explicit, permanent ids (field numbers or entity ids).
+
+    Every id must be an explicit integer that is a legal Protobuf field number and
+    unique within its owner. Ids are permanent identities, so they must never be
+    derived from declaration order.
+    """
+    seen: Dict[int, str] = {}
+    for item_name, item_id in items:
+        label = f"{owner}: {what} '{item_name}'"
+        if item_id is None:
+            raise CodeGenerationError(f"{label} is missing its permanent 'id'")
+        # bool is a subclass of int, so reject it explicitly
+        if type(item_id) is not int:
+            raise CodeGenerationError(f"{label} has non-integer id {item_id!r}")
+        if not 1 <= item_id <= PROTOBUF_MAX_FIELD_NUMBER:
+            raise CodeGenerationError(
+                f"{label} has id {item_id}, which must be between 1 and {PROTOBUF_MAX_FIELD_NUMBER}"
+            )
+        if item_id in PROTOBUF_RESERVED_RANGE:
+            raise CodeGenerationError(
+                f"{label} has id {item_id}, which is in the range reserved by Protobuf "
+                f"({PROTOBUF_RESERVED_RANGE.start}-{PROTOBUF_RESERVED_RANGE.stop - 1})"
+            )
+        if item_id in seen:
+            raise CodeGenerationError(f"{label} uses id {item_id}, already used by '{seen[item_id]}'")
+        seen[item_id] = item_name
+
+
 class EntityDefinition:
     """Represents a single entity definition with its metadata."""
     
@@ -43,6 +77,12 @@ class EntityDefinition:
         """Validate the entity definition, process key type, process indices and process members."""
         if not self.name:
             raise CodeGenerationError(f"Entity in {self.source_file} is missing a name")
+
+        validate_ids(
+            [(member.get('name'), member.get('id')) for member in self.data.get('members', [])],
+            f"Entity '{self.name}' in {self.source_file}",
+            "member",
+        )
         
         # Process key type if a key is defined
         if self.key:
@@ -224,6 +264,12 @@ class CodeGenerator:
                 except CodeGenerationError as e:
                     raise CodeGenerationError(f"Error processing entity in {filepath.name}: {e}")
             
+            validate_ids(
+                [(entity.name, entity.data.get('id')) for entity in entities],
+                f"{filepath.name}",
+                "entity",
+            )
+
             self.entities_by_type[entity_type] = entities
     
     def setup_jinja_environment(self) -> None:

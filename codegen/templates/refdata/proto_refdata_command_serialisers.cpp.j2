@@ -63,6 +63,9 @@ void setCommonCmdFields( ProtoType& protoObj, CmdType& cmdObj )
 template<>
 Buffer ProtobufTypeSerialiser_RDCmdUpsert<ARQ::RD::{{ entity.name }}>::serialise( const ARQ::RD::Cmd::Upsert<ARQ::RD::{{ entity.name }}>& obj ) const
 {
+	if( obj.data.uuid != obj.targetUUID )
+		throw ARQException( std::format( "Cannot serialise RefData Cmd Upsert{{ entity.name }} - data UUID {} does not match target UUID {}", obj.data.uuid, obj.targetUUID ) );
+
 	Cmd::Upsert{{ entity.name }} protoObj;
 	setCommonProtoFields( protoObj, obj );
 
@@ -82,6 +85,7 @@ void ProtobufTypeSerialiser_RDCmdUpsert<ARQ::RD::{{ entity.name }}>::deserialise
 	setCommonCmdFields( protoObj, objOut );
 
 	objOut.data = fromProto( std::move( *protoObj.mutable_{{ entity.name | snake_case }}() ) );
+	objOut.data.uuid = objOut.targetUUID; // The UUID is only carried as the command's target UUID
 }
 
 template<>
