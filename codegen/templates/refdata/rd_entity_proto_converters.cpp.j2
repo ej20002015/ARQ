@@ -7,6 +7,8 @@
 
 #include <ARQProtobuf/rd_entity_proto_converters.h>
 
+#include "helpers.h"
+
 namespace ARQ::Proto::RD
 {
 
@@ -15,9 +17,6 @@ namespace ARQ::Proto::RD
 
 void toProto( const ARQ::RD::{{ entity.name }}& arqEntity, {{ entity.name }}* const protoEntity )
 {
-    std::string* uuidBufPtr = protoEntity->mutable_uuid()->mutable_id();
-	*uuidBufPtr = arqEntity.uuid.toString();
-
     {% for member in entity.members %}
     {% set arq_conv_end = ".microsecondsSinceEpoch()" if member.type == "datetime" else ""%}
     {% if member.optional %}
@@ -31,9 +30,6 @@ void toProto( const ARQ::RD::{{ entity.name }}& arqEntity, {{ entity.name }}* co
 
 void toProto( ARQ::RD::{{ entity.name }}&& arqEntity, {{ entity.name }}* const protoEntity )
 {
-    std::string* uuidBufPtr = protoEntity->mutable_uuid()->mutable_id();
-	*uuidBufPtr = arqEntity.uuid.toString();
-
     {% for member in entity.members %}
     {% set arq_conv_end = ".microsecondsSinceEpoch()" if member.type == "datetime" else ""%}
     {% if member.optional %}
@@ -48,13 +44,13 @@ void toProto( ARQ::RD::{{ entity.name }}&& arqEntity, {{ entity.name }}* const p
 ARQ::RD::{{ entity.name }} fromProto( const {{ entity.name }}& protoEntity )
 {
     ARQ::RD::{{ entity.name }} arqEntity;
-    arqEntity.uuid = ARQ::ID::UUID::fromString( protoEntity.uuid().id() );
     {% for member in entity.members %}
     {% set arq_conv_start = "Time::DateTime( Time::Microseconds( " if member.type == "datetime" else "" %}
     {% set arq_conv_end = " ) )" if member.type == "datetime" else "" %}
     {% if member.optional %}
     arqEntity.{{ member.name }} = protoEntity.has_{{ member.name | snake_case }}() ? std::optional<{{ types[member.type].cpp }}>( {{ arq_conv_start }}protoEntity.{{ member.name | snake_case }}(){{ arq_conv_end }} ) : std::nullopt;
     {% else %}
+    requireField( protoEntity.has_{{ member.name | snake_case }}(), "{{ entity.name }}", "{{ member.name | snake_case }}" );
     arqEntity.{{ member.name }} = {{ arq_conv_start }}protoEntity.{{ member.name | snake_case }}(){{ arq_conv_end }};
     {% endif %}
     {% endfor %}
@@ -64,7 +60,6 @@ ARQ::RD::{{ entity.name }} fromProto( const {{ entity.name }}& protoEntity )
 ARQ::RD::{{ entity.name }} fromProto( {{ entity.name }}&& protoEntity )
 {
     ARQ::RD::{{ entity.name }} arqEntity;
-    arqEntity.uuid = ARQ::ID::UUID::fromString( protoEntity.uuid().id() );
     {% for member in entity.members %}
     {% set arq_conv_start = "Time::DateTime( Time::Microseconds( " if member.type == "datetime" else "" %}
     {% set arq_conv_end = " ) )" if member.type == "datetime" else "" %}
@@ -72,6 +67,7 @@ ARQ::RD::{{ entity.name }} fromProto( {{ entity.name }}&& protoEntity )
     {% if member.optional %}
     arqEntity.{{ member.name }} = protoEntity.has_{{ member.name | snake_case }}() ? std::optional<{{ types[member.type].cpp }}>( {{ arq_conv_start }}{{ proto_member }}{{ arq_conv_end }} ) : std::nullopt;
     {% else %}
+    requireField( protoEntity.has_{{ member.name | snake_case }}(), "{{ entity.name }}", "{{ member.name | snake_case }}" );
     arqEntity.{{ member.name }} = {{ arq_conv_start }}{{ proto_member }}{{ arq_conv_end }};
     {% endif %}
     {% endfor %}

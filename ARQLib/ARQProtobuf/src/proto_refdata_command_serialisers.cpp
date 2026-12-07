@@ -58,6 +58,9 @@ void setCommonCmdFields( ProtoType& protoObj, CmdType& cmdObj )
 template<>
 Buffer ProtobufTypeSerialiser_RDCmdUpsert<ARQ::RD::Currency>::serialise( const ARQ::RD::Cmd::Upsert<ARQ::RD::Currency>& obj ) const
 {
+	if( obj.data.uuid != obj.targetUUID )
+		throw ARQException( std::format( "Cannot serialise RefData Cmd UpsertCurrency - data UUID {} does not match target UUID {}", obj.data.uuid, obj.targetUUID ) );
+
 	Cmd::UpsertCurrency protoObj;
 	setCommonProtoFields( protoObj, obj );
 
@@ -77,6 +80,7 @@ void ProtobufTypeSerialiser_RDCmdUpsert<ARQ::RD::Currency>::deserialise( const B
 	setCommonCmdFields( protoObj, objOut );
 
 	objOut.data = fromProto( std::move( *protoObj.mutable_currency() ) );
+	objOut.data.uuid = objOut.targetUUID; // The UUID is only carried as the command's target UUID
 }
 
 template<>
@@ -103,6 +107,9 @@ void ProtobufTypeSerialiser_RDCmdDeactivate<ARQ::RD::Currency>::deserialise( con
 template<>
 Buffer ProtobufTypeSerialiser_RDCmdUpsert<ARQ::RD::User>::serialise( const ARQ::RD::Cmd::Upsert<ARQ::RD::User>& obj ) const
 {
+	if( obj.data.uuid != obj.targetUUID )
+		throw ARQException( std::format( "Cannot serialise RefData Cmd UpsertUser - data UUID {} does not match target UUID {}", obj.data.uuid, obj.targetUUID ) );
+
 	Cmd::UpsertUser protoObj;
 	setCommonProtoFields( protoObj, obj );
 
@@ -122,6 +129,7 @@ void ProtobufTypeSerialiser_RDCmdUpsert<ARQ::RD::User>::deserialise( const Buffe
 	setCommonCmdFields( protoObj, objOut );
 
 	objOut.data = fromProto( std::move( *protoObj.mutable_user() ) );
+	objOut.data.uuid = objOut.targetUUID; // The UUID is only carried as the command's target UUID
 }
 
 template<>

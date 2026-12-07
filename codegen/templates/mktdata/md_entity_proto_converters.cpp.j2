@@ -7,6 +7,8 @@
 
 #include <ARQProtobuf/md_entity_proto_converters.h>
 
+#include "helpers.h"
+
 namespace ARQ::Proto::MD
 {
 
@@ -54,6 +56,7 @@ ARQ::MD::{{ entity.name }} fromProto( const {{ entity.name }}& protoEntity )
     {% if member.optional %}
     arqEntity.{{ member.name }} = protoEntity.has_{{ member.name | snake_case }}() ? std::optional<{{ types[member.type].cpp }}>( {{ arq_conv_start }}protoEntity.{{ member.name | snake_case }}(){{ arq_conv_end }} ) : std::nullopt;
     {% else %}
+    requireField( protoEntity.has_{{ member.name | snake_case }}(), "{{ entity.name }}", "{{ member.name | snake_case }}" );
     arqEntity.{{ member.name }} = {{ arq_conv_start }}protoEntity.{{ member.name | snake_case }}(){{ arq_conv_end }};
     {% endif %}
     {% endfor %}
@@ -70,6 +73,7 @@ ARQ::MD::{{ entity.name }} fromProto( {{ entity.name }}&& protoEntity )
     {% if member.optional %}
     arqEntity.{{ member.name }} = protoEntity.has_{{ member.name | snake_case }}() ? std::optional<{{ types[member.type].cpp }}>( {{ arq_conv_start }}{{ proto_member }}{{ arq_conv_end }} ) : std::nullopt;
     {% else %}
+    requireField( protoEntity.has_{{ member.name | snake_case }}(), "{{ entity.name }}", "{{ member.name | snake_case }}" );
     arqEntity.{{ member.name }} = {{ arq_conv_start }}{{ proto_member }}{{ arq_conv_end }};
     {% endif %}
     {% endfor %}

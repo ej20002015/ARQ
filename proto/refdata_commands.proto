@@ -17,15 +17,15 @@ message UpsertCurrency
 {
     ARQ.Proto.ID.UUID target_uuid = 1;
     ARQ.Proto.RD.Currency currency = 2;
-    string updated_by = 3;
-    uint32 expected_version = 4;
+    optional string updated_by = 3;
+    optional uint32 expected_version = 4;
 }
 
 message DeactivateCurrency
 {
     ARQ.Proto.ID.UUID target_uuid = 1;
-    string updated_by = 2;
-    uint32 expected_version = 3;
+    optional string updated_by = 2;
+    optional uint32 expected_version = 3;
 }
 
 // --- Command Messages for User ---
@@ -34,14 +34,14 @@ message UpsertUser
 {
     ARQ.Proto.ID.UUID target_uuid = 1;
     ARQ.Proto.RD.User user = 2;
-    string updated_by = 3;
-    uint32 expected_version = 4;
+    optional string updated_by = 3;
+    optional uint32 expected_version = 4;
 }
 
 message DeactivateUser
 {
     ARQ.Proto.ID.UUID target_uuid = 1;
-    string updated_by = 2;
-    uint32 expected_version = 3;
+    optional string updated_by = 2;
+    optional uint32 expected_version = 3;
 }
 
