@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <ARQMarket/mktdata_entities.h>
+#include <ARQUtils/error.h>
 
 using namespace ARQ::Proto::MD;
 
@@ -239,4 +240,26 @@ TEST( MktDataProtoConvertersTest, Record_EQPrice_Conversions )
     EXPECT_EQ( parsedRecord.header.id, "SEQ-789" );
     EXPECT_TRUE( parsedRecord.data.vwap.has_value() );
     EXPECT_DOUBLE_EQ( parsedRecord.data.vwap.value(), 199.50 );
+}
+TEST( MktDataProtoConvertersTest, EQPrice_FromProto_RejectsAbsentRequiredField )
+{
+    ARQ::Proto::MD::EQPrice protoEQPrice;
+    protoEQPrice.set_last( 1.0 );
+    protoEQPrice.set_bid( 1.0 );
+    protoEQPrice.set_ask( 1.0 );
+    protoEQPrice.set_open( 1.0 );
+    protoEQPrice.set_close( 1.0 );
+
+    EXPECT_THROW( (void)fromProto( protoEQPrice ), ARQ::ARQException );
+}
+
+TEST( MktDataProtoConvertersTest, RecordHeader_FromProto_RejectsAbsentRequiredField )
+{
+    ARQ::Proto::MD::RecordHeader protoHeader;
+    protoHeader.set_id( "GBPUSD" );
+    protoHeader.set_asof_ts( 1 );
+    protoHeader.set_last_updated_ts( 1 );
+    protoHeader.set_last_updated_by( "feed" );
+
+    EXPECT_THROW( (void)fromProto( protoHeader ), ARQ::ARQException );
 }

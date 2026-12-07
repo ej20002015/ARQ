@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <ARQCore/refdata_entities.h>
+#include <ARQUtils/error.h>
 
 using namespace ARQ::Proto::RD;
 
@@ -103,4 +104,34 @@ TEST( RefDataProtoConvertersTest, User_Conversions_Optional_Empty )
     // --- RValue fromProto ---
     ARQ::RD::User parsedCppUserMove = fromProto( std::move( protoUserMove ) );
     EXPECT_FALSE( parsedCppUserMove.tradingDesk.has_value() );
+}
+TEST( RefDataProtoConvertersTest, Currency_FromProto_RejectsAbsentRequiredField )
+{
+    ARQ::Proto::RD::Currency protoCurrency;
+    protoCurrency.set_ccy_id( "GBP" );
+    protoCurrency.set_decimal_places( 2 );
+    protoCurrency.set_settlement_days( 2 );
+
+    EXPECT_THROW( (void)fromProto( protoCurrency ), ARQ::ARQException );
+    EXPECT_THROW( (void)fromProto( ARQ::Proto::RD::Currency( protoCurrency ) ), ARQ::ARQException );
+}
+
+TEST( RefDataProtoConvertersTest, Currency_ZeroValuesAreNotTreatedAsAbsent )
+{
+    ARQ::RD::Currency cppCurrency;
+    cppCurrency.ccyID = "JPY";
+    cppCurrency.name = "Japanese Yen";
+    cppCurrency.decimalPlaces = 0;
+    cppCurrency.settlementDays = 0;
+
+    ARQ::Proto::RD::Currency protoCurrency;
+    toProto( cppCurrency, &protoCurrency );
+
+    ARQ::Proto::RD::Currency reparsed;
+    ASSERT_TRUE( reparsed.ParseFromString( protoCurrency.SerializeAsString() ) );
+    EXPECT_TRUE( reparsed.has_decimal_places() );
+
+    const ARQ::RD::Currency parsedCppCcy = fromProto( reparsed );
+    EXPECT_EQ( parsedCppCcy.decimalPlaces, 0 );
+    EXPECT_EQ( parsedCppCcy.settlementDays, 0 );
 }

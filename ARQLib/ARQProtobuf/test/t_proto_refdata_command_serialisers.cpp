@@ -1,6 +1,9 @@
 #include "../src/proto_refdata_command_serialisers.h"
 
 #include <ARQCore/refdata_commands.h>
+#include <ARQUtils/error.h>
+
+#include <proto_gen/refdata_commands.pb.h>
 
 #include <gtest/gtest.h>
 
@@ -23,7 +26,6 @@ TEST( RefDataCommandSerialisersTest, UpsertCommandsRoundTripForEveryEntity )
 	Proto::RD::Cmd::ProtobufTypeSerialiser_RDCmdUpsert<RD::Currency> currencySerialiser;
 	RD::Cmd::Upsert<RD::Currency> currencyInput;
 	currencyInput.targetUUID          = makeUUID( 1 );
-	currencyInput.data.uuid           = currencyInput.targetUUID;
 	currencyInput.data.ccyID          = "GBP";
 	currencyInput.data.name           = "Pound Sterling";
 	currencyInput.data.decimalPlaces  = 2;
@@ -36,7 +38,6 @@ TEST( RefDataCommandSerialisersTest, UpsertCommandsRoundTripForEveryEntity )
 	currencySerialiser.deserialise( currencyBuffer, currencyOutput );
 
 	EXPECT_EQ( currencyOutput.targetUUID, currencyInput.targetUUID );
-	EXPECT_EQ( currencyOutput.data.uuid, currencyInput.data.uuid );
 	EXPECT_EQ( currencyOutput.data.ccyID, currencyInput.data.ccyID );
 	EXPECT_EQ( currencyOutput.data.name, currencyInput.data.name );
 	EXPECT_EQ( currencyOutput.data.decimalPlaces, currencyInput.data.decimalPlaces );
@@ -46,7 +47,6 @@ TEST( RefDataCommandSerialisersTest, UpsertCommandsRoundTripForEveryEntity )
 
 	RD::Cmd::Upsert<RD::User> userInput;
 	userInput.targetUUID       = makeUUID( 2 );
-	userInput.data.uuid        = userInput.targetUUID;
 	userInput.data.userID      = "bwayne";
 	userInput.data.fullName    = "Bruce Wayne";
 	userInput.data.email       = "bruce@example.test";
@@ -60,7 +60,6 @@ TEST( RefDataCommandSerialisersTest, UpsertCommandsRoundTripForEveryEntity )
 	userSerialiser.deserialise( userBuffer, userOutput );
 
 	EXPECT_EQ( userOutput.targetUUID, userInput.targetUUID );
-	EXPECT_EQ( userOutput.data.uuid, userInput.data.uuid );
 	EXPECT_EQ( userOutput.data.userID, userInput.data.userID );
 	EXPECT_EQ( userOutput.data.fullName, userInput.data.fullName );
 	EXPECT_EQ( userOutput.data.email, userInput.data.email );
@@ -98,4 +97,16 @@ TEST( RefDataCommandSerialisersTest, DeactivateCommandsRoundTripForEveryEntity )
 	EXPECT_EQ( userOutput.targetUUID, userInput.targetUUID );
 	EXPECT_EQ( userOutput.updatedBy, userInput.updatedBy );
 	EXPECT_EQ( userOutput.expectedVersion, userInput.expectedVersion );
+}
+
+TEST( RefDataCommandSerialisersTest, DeactivateCommandMissingExpectedVersionIsRejected )
+{
+	Proto::RD::Cmd::DeactivateCurrency protoObj;
+	protoObj.mutable_target_uuid()->set_id( makeUUID( 3 ).toString() );
+	protoObj.set_updated_by( "admin" );
+	const std::string bytes = protoObj.SerializeAsString();
+
+	Proto::RD::Cmd::ProtobufTypeSerialiser_RDCmdDeactivate<RD::Currency> serialiser;
+	RD::Cmd::Deactivate<RD::Currency> output;
+	EXPECT_THROW( serialiser.deserialise( BufferView( static_cast<const void*>( bytes.data() ), bytes.size() ), output ), ARQException );
 }

@@ -12,6 +12,20 @@ extended as additional conventions are agreed.
 - Files must end with a newline.
 - Do not mix line-ending styles within a file.
 
+## Comments
+
+These apply to all code, generated code templates and schema files.
+
+- Comment only what the code cannot say itself: intent, non-obvious constraints,
+  invariants and the reason behind a surprising choice.
+- Do not comment obvious code, such as a self-explanatory call or a function whose
+  name and signature already say what it does.
+- Do not describe how code used to work or what a change removed or moved (for
+  example "X is no longer stored here"). That history belongs in commit messages
+  and pull requests, not in the source.
+- Do not repeat design documentation in code comments; link to it only where a
+  reader genuinely needs it to understand the code.
+
 ## C++
 
 ### Variable naming

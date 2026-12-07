@@ -83,8 +83,7 @@ std::vector<ARQ::RD::Record<ARQ::RD::Currency>> CHEntitySource_Currency::fetch()
             for( size_t i = 0; i < block.GetRowCount(); ++i )
             {
                 ARQ::RD::Record<ARQ::RD::Currency> obj;
-				obj.data.uuid = toArqUUID( col_uuid->At( i ) );
-				obj.header.uuid =  obj.data.uuid;
+				obj.header.uuid = toArqUUID( col_uuid->At( i ) );
                 obj.data.ccyID = col_ccyID->At( i );
                 obj.data.name = col_name->At( i );
                 obj.data.decimalPlaces = col_decimalPlaces->At( i );
@@ -216,8 +215,7 @@ std::vector<ARQ::RD::Record<ARQ::RD::User>> CHEntitySource_User::fetch() const
             for( size_t i = 0; i < block.GetRowCount(); ++i )
             {
                 ARQ::RD::Record<ARQ::RD::User> obj;
-				obj.data.uuid = toArqUUID( col_uuid->At( i ) );
-				obj.header.uuid =  obj.data.uuid;
+				obj.header.uuid = toArqUUID( col_uuid->At( i ) );
                 obj.data.userID = col_userID->At( i );
                 obj.data.fullName = col_fullName->At( i );
                 obj.data.email = col_email->At( i );

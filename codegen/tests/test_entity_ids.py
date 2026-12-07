@@ -91,9 +91,8 @@ def test_proto_field_numbers_come_from_ids_not_declaration_order(tmp_path):
     message = proto[proto.index('message Quote '):]
     message = message[:message.index('}')]
     fields = re.findall(r'^\s*(optional )?double (\w+) = (\d+);', message, re.MULTILINE)
-    # Emitted in id order, every scalar with explicit presence
-    assert [(opt, name, int(num)) for opt, name, num in fields] == [
-        ('optional ', 'mid', 1), ('optional ', 'bid', 2), ('optional ', 'ask', 3)]
+    assert sorted((name, int(num), opt) for opt, name, num in fields) == [
+        ('ask', 3, 'optional '), ('bid', 2, 'optional '), ('mid', 1, 'optional ')]
     assert re.search(r'repeated QuoteRecord quotes = 7;', proto)
 
 

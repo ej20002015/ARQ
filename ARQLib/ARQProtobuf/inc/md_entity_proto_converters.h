@@ -3,6 +3,7 @@
 
 #pragma once
 #include <ARQProtobuf/dll.h>
+#include <ARQProtobuf/field_presence.h>
 
 #include <ARQMarket/mktdata_entities.h>
 
@@ -145,6 +146,7 @@ template<ARQ::MD::c_MktData T>
     ARQ::MD::RecordMessage<T> objOut;
 
 	objOut.record  = fromProto<T>( protoRecordMsg.record() );
+    requireField( protoRecordMsg.has_mkt_name(), "MD RecordMessage", "mkt_name" );
 	objOut.mktName = protoRecordMsg.mkt_name();
 
     return objOut;
@@ -156,6 +158,7 @@ template<ARQ::MD::c_MktData T>
     ARQ::MD::RecordMessage<T> objOut;
 
     objOut.record  = fromProto<T>( std::move( *protoRecordMsg.mutable_record() ) );
+    requireField( protoRecordMsg.has_mkt_name(), "MD RecordMessage", "mkt_name" );
     objOut.mktName = std::move( *protoRecordMsg.mutable_mkt_name() );
 
     return objOut;

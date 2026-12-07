@@ -57,19 +57,6 @@ public partial class Currency : global::System.IDisposable {
     }
   }
 
-  public ARQ.ID.UUID uuid {
-    set {
-      ARQLibPINVOKE.ARQ_RD_Currency_uuid_set(swigCPtr, ARQ.ID.UUID.getCPtr(value));
-      if (ARQLibPINVOKE.SWIGPendingException.Pending) throw ARQLibPINVOKE.SWIGPendingException.Retrieve();
-    } 
-    get {
-      global::System.IntPtr cPtr = ARQLibPINVOKE.ARQ_RD_Currency_uuid_get(swigCPtr);
-      ARQ.ID.UUID ret = (cPtr == global::System.IntPtr.Zero) ? null : new ARQ.ID.UUID(cPtr, false);
-      if (ARQLibPINVOKE.SWIGPendingException.Pending) throw ARQLibPINVOKE.SWIGPendingException.Retrieve();
-      return ret;
-    } 
-  }
-
   public string ccyID {
     set {
       ARQLibPINVOKE.ARQ_RD_Currency_ccyID_set(swigCPtr, value);

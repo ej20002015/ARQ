@@ -28,13 +28,6 @@ public:
 	template<c_RefData T>
 	static CommandDecision<T> process( const Cmd::Upsert<T>& command, const std::optional<uint32_t>& currentVersion, const Time::DateTime& updateTime )
 	{
-		if( command.targetUUID != command.data.uuid )
-		{
-			return CommandRejection{
-				.message = std::format( "Command target UUID {} does not match data UUID {}", command.targetUUID, command.data.uuid )
-			};
-		}
-
 		if( !isValidUpsertVersion( currentVersion, command.expectedVersion ) )
 			return rejectVersionMismatch( command.targetUUID, currentVersion, command.expectedVersion );
 

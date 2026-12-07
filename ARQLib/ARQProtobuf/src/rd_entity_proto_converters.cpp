@@ -3,7 +3,7 @@
 
 #include <ARQProtobuf/rd_entity_proto_converters.h>
 
-#include "helpers.h"
+#include <ARQProtobuf/field_presence.h>
 
 namespace ARQ::Proto::RD
 {

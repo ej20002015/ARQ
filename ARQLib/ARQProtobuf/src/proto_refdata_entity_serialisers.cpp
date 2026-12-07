@@ -6,6 +6,7 @@
 #include <ARQUtils/id.h>
 #include <ARQProtobuf/rd_entity_proto_converters.h>
 #include "helpers.h"
+#include <ARQProtobuf/field_presence.h>
 
 #include <proto_gen/refdata_entities.pb.h>
 
@@ -44,6 +45,13 @@ ARQ::RD::RecordHeader getRecordHeaderFromProto( ProtoType& protoObj )
 {
 	ARQ::Proto::RD::RecordHeader* const protoHeaderPtr = protoObj.mutable_header();
 
+	requireField( protoObj.has_header(), "RD Record", "header" );
+	requireField( protoHeaderPtr->has_uuid(), "RD RecordHeader", "uuid" );
+	requireField( protoHeaderPtr->has_is_active(), "RD RecordHeader", "is_active" );
+	requireField( protoHeaderPtr->has_last_updated_ts(), "RD RecordHeader", "last_updated_ts" );
+	requireField( protoHeaderPtr->has_last_updated_by(), "RD RecordHeader", "last_updated_by" );
+	requireField( protoHeaderPtr->has_version(), "RD RecordHeader", "version" );
+
 	return {
 		.uuid          = ARQ::ID::UUID::fromString( protoHeaderPtr->uuid().id() ),
 		.isActive      = protoHeaderPtr->is_active(),
@@ -64,9 +72,6 @@ ARQ::RD::RecordHeader getRecordHeaderFromProto( ProtoType& protoObj )
 template<>
 Buffer ProtobufTypeSerialiser_RDRecord<ARQ::RD::Currency>::serialise( const ARQ::RD::Record<ARQ::RD::Currency>& obj ) const
 {
-	if( obj.data.uuid != obj.header.uuid )
-		throw ARQException( std::format( "Cannot serialise RefData Currency Record - data UUID {} does not match header UUID {}", obj.data.uuid, obj.header.uuid ) );
-
 	CurrencyRecord protoObj;
 	setRecordHeaderFields( protoObj, obj.header );
 
@@ -85,7 +90,6 @@ void ProtobufTypeSerialiser_RDRecord<ARQ::RD::Currency>::deserialise( const Buff
 
 	objOut.header = getRecordHeaderFromProto( protoObj );
 	objOut.data = fromProto( std::move( *protoObj.mutable_data() ) );
-	objOut.data.uuid = objOut.header.uuid; // The UUID is only carried in the record header
 }
 
 // -------------------- User RefData Entity --------------------
@@ -93,9 +97,6 @@ void ProtobufTypeSerialiser_RDRecord<ARQ::RD::Currency>::deserialise( const Buff
 template<>
 Buffer ProtobufTypeSerialiser_RDRecord<ARQ::RD::User>::serialise( const ARQ::RD::Record<ARQ::RD::User>& obj ) const
 {
-	if( obj.data.uuid != obj.header.uuid )
-		throw ARQException( std::format( "Cannot serialise RefData User Record - data UUID {} does not match header UUID {}", obj.data.uuid, obj.header.uuid ) );
-
 	UserRecord protoObj;
 	setRecordHeaderFields( protoObj, obj.header );
 
@@ -114,7 +115,6 @@ void ProtobufTypeSerialiser_RDRecord<ARQ::RD::User>::deserialise( const BufferVi
 
 	objOut.header = getRecordHeaderFromProto( protoObj );
 	objOut.data = fromProto( std::move( *protoObj.mutable_data() ) );
-	objOut.data.uuid = objOut.header.uuid; // The UUID is only carried in the record header
 }
 
 }

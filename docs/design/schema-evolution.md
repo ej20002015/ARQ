@@ -93,7 +93,7 @@ Messages and entities accept `status` too (§3.3).
 
 **Rules the resolver enforces:**
 - A field that exists in the base lock (§4) **can't disappear** from the TOML. To remove it, set `status = "retired"` (or `legacy`). Retired history therefore stays inline and visible.
-- Refdata entities no longer carry `uuid` inside the data message (it already lives in the record header). Field ids start at 1 for every kind.
+- Refdata entities don't carry `uuid` in their data (it lives in the record header). Field ids start at 1 for every kind.
 
 ### 3.3 Statuses
 
@@ -409,7 +409,7 @@ The generic part is the generator's core (message model, lock, classifier, migra
 
 ## 11. Phase 1 implementation plan
 
-1. **Breaking baseline.** *(done)* Explicit entity and member ids everywhere, validated by the generator (based on the `validate_protobuf_field_ids` work from the earlier local draft). Proto field numbers and `RecordCollection` tags come from ids, never declaration order. `uuid` removed from refdata data messages. Explicit presence on every generated scalar, with required fields enforced by the generated converters. Generator tests (`codegen/tests`) and a CI job that fails on stale generated output. Dev data in Kafka, Redis and ClickHouse must be discarded when this is deployed. Everything starts at r1.
+1. **Breaking baseline.** *(done)* Explicit entity and member ids everywhere, validated by the generator (based on the `validate_protobuf_field_ids` work from the earlier local draft). Proto field numbers and `RecordCollection` tags come from ids, never declaration order. `uuid` removed from refdata entity types and messages (it lives in the record header / command target). Explicit presence on every generated scalar, with required fields enforced by the generated converters, including record headers and commands. Generator tests (`codegen/tests`) and a CI job that fails on stale generated output. Dev data in Kafka, Redis and ClickHouse must be discarded when this is deployed. Everything starts at r1.
 2. **Generator core refactor.** Message model + profiles, with golden-output tests written *before* the refactor to prove the outputs are unchanged. Introduce `messages.toml` and move the record headers, `StreamTopicPartitionOffset` and `UUID` into it (moved here from step 1 because it needs the generic message model).
 3. **Resolver + locks + classifier + report**, with `bld.sh cg` integration, base locks from the merge-base, and CI gates.
 4. **Migrations.** Baseline, renderer, pre/post files, stubs, `tools/arq-migrate`, k8s Jobs, ClickHouse integration tests. Remove fresh-install DDL.

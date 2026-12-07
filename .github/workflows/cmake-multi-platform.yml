@@ -17,6 +17,40 @@ on:
 
 jobs:
   # =========================================================
+  # JOB 0: CODEGEN TESTS AND GENERATED-OUTPUT CHECK
+  # =========================================================
+  codegen:
+    name: Codegen - tests and generated-output check
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Install generator dependencies
+      run: python -m pip install -r codegen/script/requirements.txt -r codegen/tests/requirements.txt
+
+    - name: Run generator tests
+      run: python -m pytest codegen/tests -q
+
+    - name: Regenerate all outputs from definitions
+      run: >
+        python codegen/script/gen.py
+        --definitions-dir codegen/definitions
+        --template-dir codegen/templates
+        --output-dir .
+
+    - name: Fail if checked-in generated outputs are stale
+      run: |
+        if ! git diff --exit-code; then
+          echo "::error::Generated outputs differ from the definitions/templates. Run ./bld.sh cg and commit the result."
+          exit 1
+        fi
+
+  # =========================================================
   # JOB 1: BUILD & TEST MATRIX (Windows/Linux)
   # =========================================================
   build:
@@ -210,7 +244,7 @@ jobs:
   # JOB 2: DOCKER PUBLISH (Only if tests pass)
   # =========================================================
   docker-publish:
-    needs: build
+    needs: [codegen, build]
     # Don't push Docker images on Pull Requests
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest

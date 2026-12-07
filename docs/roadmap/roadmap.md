@@ -31,7 +31,7 @@ Complete this before introducing durable trade schemas. The agreed design, inclu
 
 ### Implementation steps
 
-1. [x] Breaking baseline: explicit entity and field ids, no inline refdata UUID, explicit presence, generator tests and stale-output CI check.
+1. [x] Breaking baseline: explicit entity and field ids, no refdata UUID in entity data, explicit presence, generator tests and stale-output CI check.
 2. [ ] Generator core refactor into a generic message model with refdata/mktdata profiles; `messages.toml`.
 3. [ ] Resolver, lock files, change classifier, compatibility report and CI gates.
 4. [ ] Generated forward-only ClickHouse migrations with pre/post-deploy phases and the `arq-migrate` applier.
@@ -41,48 +41,26 @@ Complete this before introducing durable trade schemas. The agreed design, inclu
 
 ### Compatibility rules
 
-- Every persisted entity and field has a permanent stable identifier.
-- Protobuf field numbers are explicit in canonical definitions and never derived from declaration order.
-- Existing field numbers and removed field names are never reused.
-- Removed Protobuf fields become reserved.
-- Renames retain their wire identity.
-- New fields are optional or have deterministic compatibility defaults.
-- Type or semantic changes require a new field/schema version and an explicit converter/upcaster where necessary.
-- Changes to keys or identity require a new entity/event version.
-- Events are immutable once published.
-- Database migrations are versioned and forward-only.
-- Supported old and new service versions can coexist during rolling deployment.
-
-### Generator outputs
-
-Extend canonical definitions and code generation to produce:
-
-- C++ domain types and serialization code.
-- C# bindings and client metadata.
-- Protobuf schemas with stable numbering and reservations.
-- Forward-only ClickHouse migrations rather than only fresh-install DDL.
-- Topic/schema manifests.
-- Compatibility reports.
-- Mechanical defaulting and safe conversion code.
-- Upcaster registration scaffolding.
-- Old-payload/new-reader compatibility tests.
-- Golden binary fixtures for important historical versions.
-
-The generator may create mechanical conversions for safe renames, defaults and widening. It must not invent semantic conversions; those must be explicitly implemented and reviewed.
+- Current code can read every persisted record still retained anywhere (Kafka, Redis, ClickHouse), however old. Ephemeral NATS messages only need compatibility with the previous release.
+- Every entity, message and field has a permanent explicit id; the field id is its Protobuf field number. Ids, retired names and physical SQL column/table names are never reused.
+- One canonical type per entity. Retired fields are reserved; legacy fields are readable only through a hand-written `upcast()` at the serialisation boundary.
+- New fields are optional or declare a default. Type or meaning changes use a new field id; key, identity or structural changes use a new entity.
+- Schema history lives in Git: TOML definitions, generated lock files, migrations and golden fixtures.
+- Database migrations are generated, forward-only and idempotent, split into pre-deploy and post-deploy phases, and applied by a separate deployment job.
+- Changes in the safe set (add, rename, deprecate, retire optional) support N-1 rolling deployment; other changes use a coordinated cutover.
 
 ### CI gates
 
-CI should reject:
+CI rejects:
 
-- Changed or reused field numbers.
-- Incompatible required fields.
-- Type changes without approved conversion.
-- Missing database migrations.
-- Generated output that differs from canonical definitions.
-- Failure to read supported historical fixtures.
-- Rolling-deployment incompatibility outside the declared support policy.
+- Changed or reused ids, names or physical columns, and type changes on an existing id.
+- New required fields without a default.
+- Lock files or generated output that differ from the definitions.
+- Missing or edited merged migrations, and unresolved migration stubs.
+- Failure to read any golden fixture, or a safe-set change the previous release cannot read.
+- Wire-breaking changes to hand-written protos (`buf breaking`).
 
-**Exit condition:** A developer can perform and test a representative additive change, rename, deprecation and semantic version change using documented procedures.
+**Exit condition:** A developer can add, rename, deprecate, retire and change the type or meaning of a field, and add or retire an entity, using the documented workflow. Current code replays all golden fixtures, and a populated ClickHouse database upgrades through the checked-in migrations.
 
 ## Phase 2 — Correct package boundaries and shared semantics
 
