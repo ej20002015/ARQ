@@ -60,6 +60,7 @@ Do not infer implemented capability from directory names, generated schemas, REA
 ## Schemas and generated code
 
 - Canonical definitions live under `codegen/definitions/` and schema-supporting source files; generated outputs must not be edited directly.
+- Business facts (trades, lifecycle and domain events, commands, and anything audit, valuation or replay depends on) must be defined in the TOML definitions and generated. Hand-written `.proto` files are only for infrastructure plumbing types (e.g. `UUID`, `StreamTopicPartitionOffset`) and ephemeral NATS messages; a hand-written type that starts changing regularly moves into the generator. See [Schema evolution design](docs/design/schema-evolution.md#9-non-entity-messages).
 - Every persisted or transmitted field must have a permanent explicit identity. Protobuf field numbers must never depend on declaration order.
 - Never reuse removed Protobuf field numbers or names; reserve them.
 - Additive fields must be optional or have deterministic compatibility defaults.

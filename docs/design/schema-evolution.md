@@ -1,6 +1,6 @@
 # ARQ schema evolution design
 
-Status: **agreed design for Phase 1**, 7 December 2026. Implementation progress is tracked in §11; only step 1 is implemented so far.
+Status: **agreed design for Phase 1**, 7 December 2026. Implementation progress is tracked in §11; steps 1 and 2 are implemented so far.
 
 ---
 
@@ -12,7 +12,7 @@ Status: **agreed design for Phase 1**, 7 December 2026. Implementation progress 
 4. **N‑1 rolling compatibility for the safe set.** For the changes in §6 marked *safe*, release N and release N‑1 can run side by side in either direction, so a normal rolling deploy works. Other changes use a coordinated cutover (§8).
 5. **Ephemeral messages** (NATS-only: `MarketUpdateBatch`, `RefDataCommandResponse`) only need N‑1 ↔ N compatibility.
 6. **Git is the registry.** Schema history lives in checked-in TOML, lock files, migrations and fixtures. There is no central schema service. Concurrent development is handled by git conflicts plus CI checks.
-7. **Same workflow for every kind.** Refdata entities, mktdata entities and generic messages follow identical rules, because the rules live in a shared generator core.
+7. **Same workflow for every kind.** Refdata entities, mktdata entities and their record headers follow identical rules, because the rules live in a shared generator core.
 
 Non-goals for Phase 1: a second SQL backend, dual-write tooling for rolling semantic changes, gateway JSON/HTTP API versioning, and new-lineage tooling (designed here, built when first needed).
 
@@ -23,7 +23,7 @@ Non-goals for Phase 1: a second SQL backend, dual-write tooling for rolling sema
 | Term | Meaning |
 |---|---|
 | **Message** | A named structure with permanently numbered fields. It is the generator's core model. Everything below is a message plus extras. |
-| **Profile** | The extras a kind of message gets. `refdata`: record header, `XRecord` wrapper, commands, ClickHouse table, Kafka command/update topics, caches, C# repository. `mktdata`: record header, `XRecord`/`XRecordMessage`, `RecordCollection` slot, observation/current topics, ClickHouse table, Redis keys. `message`: just the proto, C++ struct, converters and serialiser. |
+| **Profile** | The extras a kind of message gets. `refdata`: record header, `XRecord` wrapper, commands, ClickHouse table, Kafka command/update topics, caches, C# repository. `mktdata`: record header, `XRecord`/`XRecordMessage`, `RecordCollection` slot, observation/current topics, ClickHouse table, Redis keys. A `common` profile for plain value types arrives with the first one that needs generated C++ (§9). |
 | **Durability** | `persisted` (default; full read-anything-retained guarantee, golden fixtures) or `ephemeral` (N‑1 only). Entities are always `persisted`. |
 | **Field id** | The field's permanent Protobuf field number, unique within its message, never reused. It is the field's identity for codegen, migrations and compatibility checks. There is no separate identifier. |
 | **Message id** | Permanent integer per message within its kind. Used as the `RecordCollection` tag for mktdata and as the lock key. Never reused. |
@@ -41,12 +41,11 @@ Non-goals for Phase 1: a second SQL backend, dual-write tooling for rolling sema
 ```
 codegen/definitions/
   types.toml               # type aliases (unchanged, plus 'decimal' etc. as added)
-  refdata_entities.toml    # [[entities]] with the refdata profile
-  mktdata_entities.toml    # [[entities]] with the mktdata profile
-  messages.toml            # [[messages]]: shared/plain messages (record headers, later the event envelope)
+  refdata_entities.toml    # [record_header] + [[entities]] with the refdata profile
+  mktdata_entities.toml    # [record_header] + [[entities]] with the mktdata profile
 ```
 
-### 3.2 Entities and messages
+### 3.2 Entities and record headers
 
 ```toml
 [[entities]]
@@ -65,10 +64,7 @@ members = [
   { id = 7, name = "vwap",   type = "double", optional = true },
 ]
 
-[[messages]]
-id = 1
-name = "MDRecordHeader"
-durability = "persisted"
+[record_header]             # one per profile file; rendered as MD::RecordHeader
 members = [
   { id = 1, name = "id",            type = "string" },
   { id = 2, name = "asofTs",        type = "datetime" },
@@ -89,7 +85,7 @@ Member attributes:
 | `status` | no (default `active`) | `deprecated`, `legacy` or `retired` (§3.3). |
 | `note` | no | Free text, for example why a field was retired. Shown in the report. |
 
-Messages and entities accept `status` too (§3.3).
+Entities accept `status` too (§3.3).
 
 **Rules the resolver enforces:**
 - A field that exists in the base lock (§4) **can't disappear** from the TOML. To remove it, set `status = "retired"` (or `legacy`). Retired history therefore stays inline and visible.
@@ -133,7 +129,7 @@ One lock per message: `codegen/schema/locks/<kind>/<Name>.lock.toml`. A lock con
 - physical names (table, topics, Redis prefix, `type_string`);
 - for every field ever used: id, name, status, resolved proto type, C++ type, SQL type, presence, default, physical column, comment, index type and UI format.
 
-Wrappers generated by profiles (`XRecord`, `XRecordMessage`, `RecordCollection`, `UpsertX`/`DeactivateX`) are also locked, in `codegen/schema/locks/<kind>/_wrappers.lock.toml`.
+The record header and the wrappers generated by profiles (`XRecord`, `XRecordMessage`, `RecordCollection`, `UpsertX`/`DeactivateX`) are also locked, in `codegen/schema/locks/<kind>/_wrappers.lock.toml`.
 
 ### 4.2 What `bld.sh cg` does
 
@@ -363,10 +359,13 @@ Release summary: CUTOVER required (EQPrice). 1 pre, 1 post migration.
 
 | Group | Examples | Treatment |
 |---|---|---|
-| Profile wrappers | `XRecord`, `XRecordMessage`, `RecordCollection`, `UpsertX`, `DeactivateX` | Generated with literal tags. Locked in `_wrappers.lock.toml`. Same rules and fixtures (all persisted). |
-| Shared persisted messages | Record headers now. Phase 2 event envelope and command outcomes, Phase 4 trade events, later. | `[[messages]]` in `messages.toml`, `durability = "persisted"`. Full guarantee. |
-| Ephemeral | `MarketUpdateBatch`, `RefDataCommandResponse` (NATS) | Stay hand-written `.proto` with hand-written converters. CI runs `buf breaking --against '.git#branch=master'` (WIRE rules). Can move to `[[messages]]` with `durability = "ephemeral"` whenever generation would help. |
-| Persisted hand-written | `StreamTopicPartitionOffset` (stored in Redis), `ID.UUID` | Move to `[[messages]]` (`persisted`) in Phase 1, so that everything persisted is covered by the same rules. |
+| Record headers | `RD::RecordHeader`, `MD::RecordHeader` | `[record_header]` in the profile's own definitions file. Same message model, rules and fixtures as entities; locked with the wrappers. |
+| Profile wrappers | `XRecord`, `XRecordMessage`, `RecordCollection`, `UpsertX`, `DeactivateX` | Generated with literal tags from the profile's templates. Locked in `_wrappers.lock.toml`. Same rules and fixtures (all persisted). Fixed fields move into the profile file (e.g. a `[command]` table) when they first need to change. |
+| Shared persisted value types with generated C++ | Phase 2 event envelope and command outcomes, Phase 4 trade events, later. | A `common` profile (`common_types.toml`) that generates the proto, the C++ struct into the owning module and its converters. Built with its first user. |
+| Ephemeral | `MarketUpdateBatch`, `RefDataCommandResponse` (NATS) | Stay hand-written `.proto` with hand-written converters. CI runs `buf breaking --against '.git#branch=master'` (WIRE rules). Can move to the `common` profile whenever generation would help. |
+| Persisted hand-written | `StreamTopicPartitionOffset` (stored in Redis), `UUID` | Hand-written `.proto` with explicit presence, hand-written C++ types and converters (the C++ types are richer than plain structs). Covered by `buf breaking` and golden fixtures (step 6). The `uuid` type alias maps record-header fields onto `ARQ.Proto.ID.UUID`. |
+
+**Rule:** business facts (trades, lifecycle and domain events, commands, and anything audit, valuation or replay depends on) are always TOML-defined and generated. Hand-written protos are limited to infrastructure plumbing types and ephemeral NATS messages. Their fields, C++ types and converters are maintained by hand, so a hand-written type that starts changing regularly moves into the generator.
 
 The generic part is the generator's core (message model, lock, classifier, migrations, upcasters). There is deliberately **no runtime dynamic type layer**.
 
@@ -387,6 +386,8 @@ The generic part is the generator's core (message model, lock, classifier, migra
 - Every build decodes **all** fixtures through the public `Serialiser` and compares against `expected.json`.
 
 **Forward-compat test:** the previous release's generated protos/converters (built from `master`'s locks in CI) decode the current writer's fixtures for every message whose change is classified safe.
+
+**Hand-written converter completeness:** for every persisted hand-written proto (§9), a test builds a fully populated C++ value, converts it to proto and uses the message descriptor to assert every non-reserved field is present, so a field added to the proto but missed in the converter fails the build.
 
 **Upcasters:** unit tests beside each function.
 
@@ -410,13 +411,13 @@ The generic part is the generator's core (message model, lock, classifier, migra
 ## 11. Phase 1 implementation plan
 
 1. **Breaking baseline.** *(done)* Explicit entity and member ids everywhere, validated by the generator (based on the `validate_protobuf_field_ids` work from the earlier local draft). Proto field numbers and `RecordCollection` tags come from ids, never declaration order. `uuid` removed from refdata entity types and messages (it lives in the record header / command target). Explicit presence on every generated scalar, with required fields enforced by the generated converters, including record headers and commands. Generator tests (`codegen/tests`) and a CI job that fails on stale generated output. Dev data in Kafka, Redis and ClickHouse must be discarded when this is deployed. Everything starts at r1.
-2. **Generator core refactor.** Message model + profiles, with golden-output tests written *before* the refactor to prove the outputs are unchanged. Introduce `messages.toml` and move the record headers, `StreamTopicPartitionOffset` and `UUID` into it (moved here from step 1 because it needs the generic message model).
+2. **Generator core refactor.** *(done)* Message model + profiles, with golden-output tests written *before* the refactor to prove the outputs are unchanged. Record headers defined as `[record_header]` in each profile's definitions file; shared proto conversion macros used by every generated converter. `StreamTopicPartitionOffset` and `UUID` stay hand-written protos with explicit presence (§9).
 3. **Resolver + locks + classifier + report**, with `bld.sh cg` integration, base locks from the merge-base, and CI gates.
 4. **Migrations.** Baseline, renderer, pre/post files, stubs, `tools/arq-migrate`, k8s Jobs, ClickHouse integration tests. Remove fresh-install DDL.
 5. **Statuses and upcasting.** Deprecated attributes (C++/C#), legacy structs, `upcast()` hooks in proto and ClickHouse readers, reserved ids.
-6. **Fixtures** (`bld.sh fixtures`), the forward-compat test, and `buf breaking`.
+6. **Fixtures** (`bld.sh fixtures`), the forward-compat test, `buf breaking`, and the hand-written converter completeness test (§10).
 7. **Prove it.** Perform the §6.3 examples on a branch (keep `Currency.numericCode` for real), document the workflow in `docs/`, update the roadmap and AGENTS.md rules, and meet the Phase 1 exit condition.
 
-**Deferred:** a second SQL dialect, expand/contract dual-write generation, new-lineage tooling, `arq-schema` header consumers, JSON/HTTP API versioning, and moving NATS-only messages into the DSL.
+**Deferred:** a second SQL dialect, expand/contract dual-write generation, new-lineage tooling, `arq-schema` header consumers, JSON/HTTP API versioning, moving NATS-only messages into the DSL, and the `common` profile (§9).
 
 **Good slices for Evan** (per AGENTS.md): `tools/arq-migrate` (step 4), the shape of the legacy struct and `upcast()` API (step 5), and the classifier rules (step 3).

@@ -32,11 +32,11 @@ Complete this before introducing durable trade schemas. The agreed design, inclu
 ### Implementation steps
 
 1. [x] Breaking baseline: explicit entity and field ids, no refdata UUID in entity data, explicit presence, generator tests and stale-output CI check.
-2. [ ] Generator core refactor into a generic message model with refdata/mktdata profiles; `messages.toml`.
+2. [x] Generator core refactor into a generic message model with refdata/mktdata profiles; record headers defined in TOML.
 3. [ ] Resolver, lock files, change classifier, compatibility report and CI gates.
 4. [ ] Generated forward-only ClickHouse migrations with pre/post-deploy phases and the `arq-migrate` applier.
 5. [ ] Field and entity statuses, legacy fields and `upcast()` hooks.
-6. [ ] Golden payload fixtures, forward-compatibility test and `buf breaking`.
+6. [ ] Golden payload fixtures, forward-compatibility test, `buf breaking` and a completeness test for hand-written converters.
 7. [ ] Exercise the representative changes end to end and document the workflow.
 
 ### Compatibility rules

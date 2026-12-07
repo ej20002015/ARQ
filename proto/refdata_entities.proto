@@ -6,15 +6,20 @@ package ARQ.Proto.RD;
 
 import "id.proto";
 
-// Metadata header common to all Reference Data records
+// Metadata header common to all Reference Data records.
 message RecordHeader
 {
+    /// The immutable, globally unique system identifier (Machine Key).
     ARQ.Proto.ID.UUID uuid = 1;
+    /// Indicates if the record is still active.
     optional bool is_active = 2;
+    /// The timestamp of the last update to this record.
     optional uint64 last_updated_ts = 3;
+    /// The user who last updated the record.
     optional string last_updated_by = 4;
+    /// Optimistic Concurrency Control (OCC) version number.
     optional uint32 version = 5;
-};
+}
 
 /*
 ================== Entity Messages ==================

@@ -22,36 +22,36 @@ void toProto( ARQ::RD::Currency&& arqEntity, Currency* const protoEntity )
 {
     protoEntity->set_ccy_id( std::move( arqEntity.ccyID ) );
     protoEntity->set_name( std::move( arqEntity.name ) );
-    protoEntity->set_decimal_places( std::move( arqEntity.decimalPlaces ) );
-    protoEntity->set_settlement_days( std::move( arqEntity.settlementDays ) );
+    protoEntity->set_decimal_places( arqEntity.decimalPlaces );
+    protoEntity->set_settlement_days( arqEntity.settlementDays );
 }
 
 ARQ::RD::Currency fromProto( const Currency& protoEntity )
 {
-    ARQ::RD::Currency arqEntity;
     requireField( protoEntity.has_ccy_id(), "Currency", "ccy_id" );
-    arqEntity.ccyID = protoEntity.ccy_id();
     requireField( protoEntity.has_name(), "Currency", "name" );
-    arqEntity.name = protoEntity.name();
     requireField( protoEntity.has_decimal_places(), "Currency", "decimal_places" );
-    arqEntity.decimalPlaces = protoEntity.decimal_places();
     requireField( protoEntity.has_settlement_days(), "Currency", "settlement_days" );
-    arqEntity.settlementDays = protoEntity.settlement_days();
-    return arqEntity;
+    return {
+        .ccyID          = protoEntity.ccy_id(),
+        .name           = protoEntity.name(),
+        .decimalPlaces  = static_cast<uint8_t>( protoEntity.decimal_places() ),
+        .settlementDays = static_cast<uint8_t>( protoEntity.settlement_days() )
+    };
 }
 
 ARQ::RD::Currency fromProto( Currency&& protoEntity )
 {
-    ARQ::RD::Currency arqEntity;
     requireField( protoEntity.has_ccy_id(), "Currency", "ccy_id" );
-    arqEntity.ccyID = std::move( *protoEntity.mutable_ccy_id() );
     requireField( protoEntity.has_name(), "Currency", "name" );
-    arqEntity.name = std::move( *protoEntity.mutable_name() );
     requireField( protoEntity.has_decimal_places(), "Currency", "decimal_places" );
-    arqEntity.decimalPlaces = protoEntity.decimal_places();
     requireField( protoEntity.has_settlement_days(), "Currency", "settlement_days" );
-    arqEntity.settlementDays = protoEntity.settlement_days();
-    return arqEntity;
+    return {
+        .ccyID          = std::move( *protoEntity.mutable_ccy_id() ),
+        .name           = std::move( *protoEntity.mutable_name() ),
+        .decimalPlaces  = static_cast<uint8_t>( protoEntity.decimal_places() ),
+        .settlementDays = static_cast<uint8_t>( protoEntity.settlement_days() )
+    };
 }
 
 // --- Converters for User ---
@@ -76,28 +76,28 @@ void toProto( ARQ::RD::User&& arqEntity, User* const protoEntity )
 
 ARQ::RD::User fromProto( const User& protoEntity )
 {
-    ARQ::RD::User arqEntity;
     requireField( protoEntity.has_user_id(), "User", "user_id" );
-    arqEntity.userID = protoEntity.user_id();
     requireField( protoEntity.has_full_name(), "User", "full_name" );
-    arqEntity.fullName = protoEntity.full_name();
     requireField( protoEntity.has_email(), "User", "email" );
-    arqEntity.email = protoEntity.email();
-    arqEntity.tradingDesk = protoEntity.has_trading_desk() ? std::optional<std::string>( protoEntity.trading_desk() ) : std::nullopt;
-    return arqEntity;
+    return {
+        .userID      = protoEntity.user_id(),
+        .fullName    = protoEntity.full_name(),
+        .email       = protoEntity.email(),
+        .tradingDesk = protoEntity.has_trading_desk() ? std::optional<std::string>( protoEntity.trading_desk() ) : std::nullopt
+    };
 }
 
 ARQ::RD::User fromProto( User&& protoEntity )
 {
-    ARQ::RD::User arqEntity;
     requireField( protoEntity.has_user_id(), "User", "user_id" );
-    arqEntity.userID = std::move( *protoEntity.mutable_user_id() );
     requireField( protoEntity.has_full_name(), "User", "full_name" );
-    arqEntity.fullName = std::move( *protoEntity.mutable_full_name() );
     requireField( protoEntity.has_email(), "User", "email" );
-    arqEntity.email = std::move( *protoEntity.mutable_email() );
-    arqEntity.tradingDesk = protoEntity.has_trading_desk() ? std::optional<std::string>( std::move( *protoEntity.mutable_trading_desk() ) ) : std::nullopt;
-    return arqEntity;
+    return {
+        .userID      = std::move( *protoEntity.mutable_user_id() ),
+        .fullName    = std::move( *protoEntity.mutable_full_name() ),
+        .email       = std::move( *protoEntity.mutable_email() ),
+        .tradingDesk = protoEntity.has_trading_desk() ? std::optional<std::string>( std::move( *protoEntity.mutable_trading_desk() ) ) : std::nullopt
+    };
 }
 
 }

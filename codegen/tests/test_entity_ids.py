@@ -15,21 +15,24 @@ sys.path.insert(0, str(REPO_ROOT / 'codegen' / 'script'))
 import gen  # noqa: E402
 
 TYPES_TOML = (REPO_ROOT / 'codegen' / 'definitions' / 'types.toml').read_text()
+HEADER_TOML = '''
+[record_header]
+members = [ { id = 1, name = "isActive", type = "bool" } ]
+'''
 
 
 def write_definitions(tmp_path: Path, kind: str, entities_toml: str) -> Path:
     defs = tmp_path / 'definitions'
     defs.mkdir()
     (defs / 'types.toml').write_text(TYPES_TOML)
-    (defs / f'{kind}_entities.toml').write_text(entities_toml)
+    (defs / f'{kind}_entities.toml').write_text(HEADER_TOML + entities_toml)
     return defs
 
 
 def load(defs: Path, tmp_path: Path) -> gen.CodeGenerator:
     generator = gen.CodeGenerator(defs, REPO_ROOT / 'codegen' / 'templates', tmp_path / 'out',
                                   cache_file=tmp_path / 'cache.json')
-    generator.load_types_definition()
-    generator.load_entity_definitions()
+    generator.load()
     return generator
 
 
@@ -47,7 +50,7 @@ members = [ {members} ]
 def test_valid_definitions_load(tmp_path):
     defs = write_definitions(tmp_path, 'mktdata', entity() + entity('2', name='F'))
     generator = load(defs, tmp_path)
-    assert [e.data['id'] for e in generator.entities_by_type['mktdata']] == [1, 2]
+    assert [e.id for e in generator.definitions_by_kind['mktdata'].entities] == [1, 2]
 
 
 @pytest.mark.parametrize('members, message', [
@@ -85,7 +88,7 @@ def test_proto_field_numbers_come_from_ids_not_declaration_order(tmp_path):
     defs = write_definitions(tmp_path, 'mktdata', entity('7', members=members, name='Quote'))
     generator = load(defs, tmp_path)
     generator.setup_jinja_environment()
-    generator.generate_for_entity_type('mktdata')
+    generator.generate_for_kind('mktdata')
 
     proto = (tmp_path / 'out' / 'proto' / 'mktdata_entities.proto').read_text()
     message = proto[proto.index('message Quote '):]
@@ -100,7 +103,7 @@ def test_refdata_entity_message_has_no_inline_uuid(tmp_path):
     defs = write_definitions(tmp_path, 'refdata', entity(members='{ id = 1, name = "code", type = "string" }'))
     generator = load(defs, tmp_path)
     generator.setup_jinja_environment()
-    generator.generate_for_entity_type('refdata')
+    generator.generate_for_kind('refdata')
 
     proto = (tmp_path / 'out' / 'proto' / 'refdata_entities.proto').read_text()
     message = proto[proto.index('message E '):]

@@ -38,6 +38,19 @@
 # ##
 # ##############################################################################
 
+# Metadata header carried by every Reference Data record (ARQ::RD::RecordHeader).
+# Member ids follow the same rules as entity member ids. 'primary_key' and
+# 'cpp_default' (the C++ member initialiser) are only meaningful here.
+[record_header]
+comment = "Metadata header common to all Reference Data records."
+members = [
+    { id = 1, name = "uuid",          type = "uuid",     comment = "The immutable, globally unique system identifier (Machine Key).", index_type = "Unique", ui_read_only = true, primary_key = true },
+    { id = 2, name = "isActive",      type = "bool",     comment = "Indicates if the record is still active.", ui_read_only = true, cpp_default = "true" },
+    { id = 3, name = "lastUpdatedTs", type = "datetime", comment = "The timestamp of the last update to this record.", ui_read_only = true },
+    { id = 4, name = "lastUpdatedBy", type = "string",   comment = "The user who last updated the record.", index_type = "NonUnique", ui_read_only = true },
+    { id = 5, name = "version",       type = "uint32",   comment = "Optimistic Concurrency Control (OCC) version number.", ui_read_only = true },
+]
+
 [[entities]]
 id = 1
 name = "Currency"

@@ -68,72 +68,29 @@ struct MemberInfo
     bool             isOptional;
 };
 
-/// Metadata header common to all Reference Data records
+/// {{ header.comment }}
 struct RecordHeader
 {
-    /// The immutable, globally unique system identifier (Machine Key)
-    ID::UUID       uuid;
-    /// Indicates if the record is still active - defaults to true
-    bool           isActive = true;
-    /// The timestamp of the last update to this record
-    Time::DateTime lastUpdatedTs;
-    /// The user who last updated the record
-    std::string    lastUpdatedBy;
-    /// Optimistic Concurrency Control (OCC) version number
-    uint32_t       version;
+{% set type_width = header.members | map(attribute='cpp_storage_type') | map('length') | max %}
+{% for member in header.members %}
+    /// {{ member.comment }}
+    {{ member.cpp_storage_type.ljust(type_width) }} {{ member.name }}{{ ' = ' + member.cpp_default if member.cpp_default }};
+{% endfor %}
 };
 
-static constexpr std::array<MemberInfo, 5> recordHeaderMembersInfo = {
+static constexpr std::array<MemberInfo, {{ header.members | length }}> recordHeaderMembersInfo = {
+{% for member in header.members %}
     MemberInfo {
-        .name         = "uuid",
-        .comment      = "The immutable, globally unique system identifier (Machine Key).",
-        .physicalType = PhysicalType::UUID,
-        .indexType    = IndexType::Unique,
-        .format       = SemanticFormat::UUID,
-        .uiReadOnly   = true,
-        .isPrimaryKey = true,
-        .isOptional   = false
-    },
-    MemberInfo {
-        .name         = "isActive",
-        .comment      = "Indicates if the record is still active.",
-        .physicalType = PhysicalType::Boolean,
-        .indexType    = IndexType::None,
-        .format       = SemanticFormat::Boolean,
-        .uiReadOnly   = true,
-        .isPrimaryKey = false,
-        .isOptional   = false
-    },
-    MemberInfo {
-        .name         = "lastUpdatedTs",
-        .comment      = "The timestamp of the last update to this record.",
-        .physicalType = PhysicalType::DateTime,
-        .indexType    = IndexType::None,
-        .format       = SemanticFormat::DateTime,
-        .uiReadOnly   = true,
-        .isPrimaryKey = false,
-        .isOptional   = false
-    },
-    MemberInfo {
-        .name         = "lastUpdatedBy",
-        .comment      = "The user who last updated the record.",
-        .physicalType = PhysicalType::String,
-        .indexType    = IndexType::NonUnique,
-        .format       = SemanticFormat::String,
-        .uiReadOnly   = true,
-        .isPrimaryKey = false,
-        .isOptional   = false
-    },
-    MemberInfo {
-        .name         = "version",
-        .comment      = "Optimistic Concurrency Control (OCC) version number.",
-        .physicalType = PhysicalType::UInt32,
-        .indexType    = IndexType::None,
-        .format       = SemanticFormat::Integer,
-        .uiReadOnly   = true,
-        .isPrimaryKey = false,
-        .isOptional   = false
-    }
+        .name         = "{{ member.name }}",
+        .comment      = "{{ member.comment | default('') }}",
+        .physicalType = PhysicalType::{{ types[member.type].physical_type }},
+        .indexType    = IndexType::{{ member.index_type | default('None') }},
+        .format       = SemanticFormat::{{ member.format }},
+        .uiReadOnly   = {{ 'true' if member.ui_read_only else 'false' }},
+        .isPrimaryKey = {{ 'true' if member.primary_key else 'false' }},
+        .isOptional   = {{ 'true' if member.optional else 'false' }}
+    }{{ ',' if not loop.last }}
+{% endfor %}
 };
 
 /// The generic storage container for all Reference Data entities

@@ -30,6 +30,7 @@ physical_type = "UInt8"
 cpp = "uint8_t"
 clickhouse = "UInt8"
 protobuf = "uint32" # Protobuf does not have uint8, using uint32
+narrowed_from_protobuf = true # Converters cast the uint32 wire value down to uint8_t
 
 [types.uint32]
 physical_type = "UInt32"
@@ -53,4 +54,5 @@ protobuf = "int64"
 physical_type = "UUID"
 cpp = "ID::UUID"
 clickhouse = "UUID"
-protobuf = "string" # Protobuf does not have a native UUID type, using string
+protobuf = "ARQ.Proto.ID.UUID" # The UUID message in proto/id.proto
+protobuf_message = true

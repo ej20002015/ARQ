@@ -36,6 +36,19 @@
 # ##
 # ##############################################################################
 
+# Metadata header carried by every Market Data record (ARQ::MD::RecordHeader).
+# Member ids follow the same rules as entity member ids. 'cpp_default' is the
+# C++ member initialiser.
+[record_header]
+comment = "Metadata header common to all Market Data records."
+members = [
+    { id = 1, name = "id",            type = "string",   comment = "The instrument-specific identifier that, when combined with the Type, forms the globally unique key for this record (e.g., a ticker, ISIN, or curve name)." },
+    { id = 2, name = "asofTs",        type = "datetime", comment = "The point-in-time when the market data was effective." },
+    { id = 3, name = "isActive",      type = "bool",     comment = "Indicates if the record is still active.", cpp_default = "true" },
+    { id = 4, name = "lastUpdatedTs", type = "datetime", comment = "The timestamp of the last update to this record." },
+    { id = 5, name = "lastUpdatedBy", type = "string",   comment = "The user who last updated the record." },
+]
+
 [[entities]]
 id = 1
 name = "FXRate"
