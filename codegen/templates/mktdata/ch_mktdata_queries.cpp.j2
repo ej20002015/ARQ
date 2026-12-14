@@ -32,13 +32,13 @@ std::vector<Record<{{ entity.name }}>> select( CHConn& conn, const std::string_v
 		SELECT
             ID,
             {% for member in entity.members %}
-            argMax({{ member.name | capitalise_first }}, (AsofTs, _LastUpdatedTs)) AS max_{{ member.name | capitalise_first }},
+            argMax({{ member.column }}, (AsofTs, _LastUpdatedTs)) AS max_{{ member.column }},
             {% endfor %}
             argMax(AsofTs, (AsofTs, _LastUpdatedTs)) AS max_AsofTs,
             argMax(_IsActive, (AsofTs, _LastUpdatedTs)) AS max_IsActive,
             argMax(_LastUpdatedTs, (AsofTs, _LastUpdatedTs)) AS max_LastUpdatedTs,
             argMax(_LastUpdatedBy, (AsofTs, _LastUpdatedTs)) AS max_LastUpdatedBy
-		FROM MktData.{{ entity.name_plural }}
+		FROM {{ entity.physical.table }}
         WHERE MarketName = '{0}' {1}
         GROUP BY ID
 		HAVING max_IsActive = 1;
@@ -157,9 +157,9 @@ void insert( CHConn& conn, const std::string_view mktName, const std::vector<Rec
         block.AppendColumn( "ID", col_id );
         {% for member in entity.members %}
         {% if member.optional %}
-        block.AppendColumn( "{{ member.name | capitalise_first }}", std::make_shared<clickhouse::ColumnNullable>( col_{{ member.name }}, col_{{ member.name }}_nulls ) );
+        block.AppendColumn( "{{ member.column }}", std::make_shared<clickhouse::ColumnNullable>( col_{{ member.name }}, col_{{ member.name }}_nulls ) );
         {% else %}
-        block.AppendColumn( "{{ member.name | capitalise_first }}", col_{{ member.name }} );
+        block.AppendColumn( "{{ member.column }}", col_{{ member.name }} );
         {% endif %}
         {% endfor %}
         block.AppendColumn( "AsofTs", col_asofTs );
@@ -167,7 +167,7 @@ void insert( CHConn& conn, const std::string_view mktName, const std::vector<Rec
         block.AppendColumn( "_LastUpdatedBy", col_lastUpdatedBy );
 		block.AppendColumn( "_LastUpdatedTs", col_lastUpdatedTs );
 
-        conn.client().Insert( "MktData.{{ entity.name_plural }}", block );
+        conn.client().Insert( "{{ entity.physical.table }}", block );
     }
     catch( const std::exception& e )
     {

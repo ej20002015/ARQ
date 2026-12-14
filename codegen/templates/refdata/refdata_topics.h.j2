@@ -20,8 +20,8 @@ struct Topics {};
 template<>
 struct Topics<{{ entity.name }}>
 {
-    static constexpr std::string_view commandTopic() { return "ARQ.RefData.Commands.{{ entity.name }}"; }
-    static constexpr std::string_view updateTopic()  { return "ARQ.RefData.Updates.{{ entity.name }}"; }
+    static constexpr std::string_view commandTopic() { return "{{ entity.physical.command_topic }}"; }
+    static constexpr std::string_view updateTopic()  { return "{{ entity.physical.update_topic }}"; }
 };
 {% endfor %}
 

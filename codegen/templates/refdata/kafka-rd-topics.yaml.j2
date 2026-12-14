@@ -22,11 +22,11 @@
 apiVersion: kafka.strimzi.io/v1beta2
 kind: KafkaTopic
 metadata:
-  name: arq-refdata-updates-{{ entity.name | lower }}
+  name: {{ entity.physical.update_topic_resource }}
   labels:
     strimzi.io/cluster: kafka-cluster
 spec:
-  topicName: ARQ.RefData.Updates.{{ entity.name }}
+  topicName: {{ entity.physical.update_topic }}
   partitions: 4
   replicas: 3
   config:
@@ -53,11 +53,11 @@ spec:
 apiVersion: kafka.strimzi.io/v1beta2
 kind: KafkaTopic
 metadata:
-  name: arq-refdata-commands-{{ entity.name | lower }}
+  name: {{ entity.physical.command_topic_resource }}
   labels:
     strimzi.io/cluster: kafka-cluster
 spec:
-  topicName: ARQ.RefData.Commands.{{ entity.name }}
+  topicName: {{ entity.physical.command_topic }}
   partitions: 4
   replicas: 2
   config:
