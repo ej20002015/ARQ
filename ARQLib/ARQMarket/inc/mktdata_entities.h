@@ -128,6 +128,7 @@ public:
     static constexpr std::string_view const name()     { return "FXRate"; }
     static constexpr std::string_view const type()     { return "FXR"; }
     static constexpr Type             const typeEnum() { return Type::FXR; }
+    static constexpr uint32_t         const revision() { return 1; }
 
     static constexpr std::array<MemberInfo, 3> membersInfo =
     {
@@ -183,6 +184,7 @@ public:
     static constexpr std::string_view const name()     { return "EQPrice"; }
     static constexpr std::string_view const type()     { return "EQP"; }
     static constexpr Type             const typeEnum() { return Type::EQP; }
+    static constexpr uint32_t         const revision() { return 1; }
 
     static constexpr std::array<MemberInfo, 7> membersInfo =
     {

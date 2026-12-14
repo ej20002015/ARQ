@@ -11,6 +11,7 @@ namespace ARQ::RD::Meta
 struct EntityMetadata
 {
 	std::string_view        name;
+	uint32_t                revision;
 	std::vector<MemberInfo> membersInfo;
 };
 
@@ -41,6 +42,7 @@ public:
 
 			EntityMetadata meta{
 				.name        = Traits<T>::name(),
+				.revision    = Traits<T>::revision(),
 				.membersInfo = std::move( membersInfo )
 			};
 

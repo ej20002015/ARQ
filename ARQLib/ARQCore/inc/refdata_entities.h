@@ -175,7 +175,8 @@ template<>
 class Traits<Currency>
 {
 public:
-    static constexpr std::string_view const name() { return "Currency"; }
+    static constexpr std::string_view const name()     { return "Currency"; }
+    static constexpr uint32_t         const revision() { return 1; }
 
     static constexpr std::array<MemberInfo, 4> membersInfo =
     {
@@ -244,7 +245,8 @@ template<>
 class Traits<User>
 {
 public:
-    static constexpr std::string_view const name() { return "User"; }
+    static constexpr std::string_view const name()     { return "User"; }
+    static constexpr uint32_t         const revision() { return 1; }
 
     static constexpr std::array<MemberInfo, 4> membersInfo =
     {

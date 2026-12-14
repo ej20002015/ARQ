@@ -69,6 +69,18 @@ public partial class EntityMetadata : global::System.IDisposable {
     } 
   }
 
+  public uint revision {
+    set {
+      ARQLibPINVOKE.ARQ_RD_Meta_EntityMetadata_revision_set(swigCPtr, value);
+      if (ARQLibPINVOKE.SWIGPendingException.Pending) throw ARQLibPINVOKE.SWIGPendingException.Retrieve();
+    } 
+    get {
+      uint ret = ARQLibPINVOKE.ARQ_RD_Meta_EntityMetadata_revision_get(swigCPtr);
+      if (ARQLibPINVOKE.SWIGPendingException.Pending) throw ARQLibPINVOKE.SWIGPendingException.Retrieve();
+      return ret;
+    } 
+  }
+
   public ARQ.RD.Meta.MemberInfoVector membersInfo {
     set {
       ARQLibPINVOKE.ARQ_RD_Meta_EntityMetadata_membersInfo_set(swigCPtr, ARQ.RD.Meta.MemberInfoVector.getCPtr(value));

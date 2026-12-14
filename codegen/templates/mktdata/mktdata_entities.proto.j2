@@ -16,10 +16,14 @@ message RecordHeader
     /// {{ member.comment }}
     {% endif %}
     {% if member.is_message_type %}
-    {{ member.proto_type }} {{ member.name | snake_case }} = {{ member.id }};
+    {{ member.proto_type }} {{ member.name | snake_case }} = {{ member.id }}{{ ' [deprecated = true]' if member.status == 'deprecated' }};
     {% else %}
-    optional {{ member.proto_type }} {{ member.name | snake_case }} = {{ member.id }};
+    optional {{ member.proto_type }} {{ member.name | snake_case }} = {{ member.id }}{{ ' [deprecated = true]' if member.status == 'deprecated' }};
     {% endif %}
+    {% endfor %}
+    {% for member in header.retired_members %}
+    reserved {{ member.id }};
+    reserved "{{ member.name | snake_case }}";
     {% endfor %}
 }
 
@@ -31,10 +35,17 @@ message RecordHeader
 // A {{ entity.name }} object
 message {{ entity.name }} 
 {
-    {% for member in entity.members %}
+    {% if entity.status == 'deprecated' %}
+    option deprecated = true;
+    {% endif %}
+    {% for member in entity.members + entity.legacy_members %}
     {% if member.comment %}    /// {{ member.comment }}
     {% endif %}
-    optional {{ types[member.type].protobuf }} {{ member.name | snake_case }} = {{ member.id }};
+    optional {{ types[member.type].protobuf }} {{ member.name | snake_case }} = {{ member.id }}{{ ' [deprecated = true]' if member.status == 'deprecated' }};
+    {% endfor %}
+    {% for member in entity.retired_members %}
+    reserved {{ member.id }};
+    reserved "{{ member.name | snake_case }}";
     {% endfor %}
 }
 
@@ -66,5 +77,9 @@ message RecordCollection
 {
     {% for entity in entities %}
     repeated {{ entity.name }}Record {{ entity.name_plural | snake_case }} = {{ entity.id }};
+    {% endfor %}
+    {% for entity in retired_entities %}
+    reserved {{ entity.id }};
+    reserved "{{ entity.name_plural | snake_case }}";
     {% endfor %}
 }

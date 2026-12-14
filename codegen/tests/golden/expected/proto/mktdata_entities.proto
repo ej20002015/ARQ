@@ -17,6 +17,8 @@ message RecordHeader
     optional uint64 last_updated_ts = 4;
     /// The user who last updated the record.
     optional string last_updated_by = 5;
+    reserved 6;
+    reserved "source";
 }
 
 /*
@@ -30,6 +32,9 @@ message Quote
     /// Bid price.
     optional double bid = 1;
     optional uint32 size = 2;
+    optional double spread = 4 [deprecated = true];
+    optional bool is_firm = 5;
+    optional uint32 lot_size = 6;
 }
 
 // A Record<Quote> object
@@ -78,4 +83,6 @@ message RecordCollection
 {
     repeated QuoteRecord quotes = 5;
     repeated FixingRecord fixings = 2;
+    reserved 3;
+    reserved "ticks";
 }

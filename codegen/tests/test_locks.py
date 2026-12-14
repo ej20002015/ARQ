@@ -157,11 +157,58 @@ def test_type_string_is_permanent(tmp_path):
         run(tmp_path, mktdata(type_string='EQX'), 'out', base_locks=base)
 
 
-@pytest.mark.parametrize('attribute', ['status = "deprecated"', 'default = 0.0', 'note = "x"'])
-def test_status_default_and_note_are_not_accepted_yet(tmp_path, attribute):
+@pytest.mark.parametrize('attribute, error', [
+    ('status = "obsolete"', "unknown status 'obsolete'"),
+    ('optional = true, default = 0.0', "is optional, so it can't have a default"),
+    ('default = "x"', "has default 'x', which isn't a valid double"),
+    ('default = inf', "which isn't a valid double"),
+])
+def test_invalid_status_and_default_are_rejected(tmp_path, attribute, error):
     definitions = mktdata().replace('type = "double" }', f'type = "double", {attribute} }}')
-    with pytest.raises(gen.CodeGenerationError, match="isn't supported yet"):
+    with pytest.raises(gen.CodeGenerationError, match=error):
         run(tmp_path, definitions, 'out')
+
+
+def test_default_needs_a_type_with_literals(tmp_path):
+    definitions = mktdata().replace('type = "double" }', 'type = "datetime", default = 0 }')
+    with pytest.raises(gen.CodeGenerationError, match="doesn't support defaults"):
+        run(tmp_path, definitions, 'out')
+
+
+def test_legacy_entity_is_rejected(tmp_path):
+    definitions = mktdata(comment='Equity prices."\nstatus = "legacy')
+    with pytest.raises(gen.CodeGenerationError, match="can't have status 'legacy'"):
+        run(tmp_path, definitions, 'out')
+
+
+def test_legacy_header_member_is_rejected(tmp_path):
+    definitions = mktdata().replace('type = "string" }', 'type = "string", status = "legacy" }', 1)
+    with pytest.raises(gen.CodeGenerationError, match="can't have status 'legacy'"):
+        run(tmp_path, definitions, 'out')
+
+
+def test_statuses_defaults_and_notes_are_locked(tmp_path):
+    definitions = mktdata().replace('type = "int64", optional = true }',
+                                    'type = "int64", optional = true, status = "retired", note = "Unused." }')
+    definitions = definitions.replace('type = "double" }', 'type = "double", default = 1.5 }')
+    run(tmp_path, definitions, 'out')
+    fields = {f['name']: f for f in read_lock(tmp_path / 'out', 'EQPrice')['fields']}
+    assert fields['volume']['status'] == 'retired'
+    assert fields['volume']['note'] == 'Unused.'
+    assert fields['last']['default'] == 1.5
+
+
+def test_legacy_struct_is_named_after_the_entity_revision(tmp_path, classify_as):
+    classify_as(ChangeClass.SAFE)
+    legacy = mktdata().replace('optional = true }', 'optional = true, status = "legacy" }')
+    run(tmp_path, legacy, 'base')
+    upcasters = tmp_path / 'base' / 'ARQLib' / 'ARQMarket' / 'inc' / 'mktdata_upcasters.h'
+    assert 'void upcast( EQPrice& current, Legacy::EQPriceLegacyFieldsR1 legacy );' in upcasters.read_text()
+    base = locks.read_lock_tree(tmp_path / 'base')
+
+    run(tmp_path, legacy.replace('Equity prices.', 'Changed.'), 'out', base_locks=base)
+    upcasters = tmp_path / 'out' / 'ARQLib' / 'ARQMarket' / 'inc' / 'mktdata_upcasters.h'
+    assert 'void upcast( EQPrice& current, Legacy::EQPriceLegacyFieldsR2 legacy );' in upcasters.read_text()
 
 
 def test_base_locks_come_from_the_merge_base(tmp_path, classify_as):

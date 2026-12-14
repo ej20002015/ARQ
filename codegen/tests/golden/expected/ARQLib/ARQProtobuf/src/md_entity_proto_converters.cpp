@@ -4,6 +4,15 @@
 #include <ARQProtobuf/md_entity_proto_converters.h>
 
 #include <ARQProtobuf/field_presence.h>
+#include <ARQMarket/mktdata_upcasters.h>
+
+#if defined( _MSC_VER )
+#pragma warning( push )
+#pragma warning( disable : 4996 )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
 
 namespace ARQ::Proto::MD
 {
@@ -22,6 +31,9 @@ void toProto( const ARQ::MD::Quote& arqEntity, Quote* const protoEntity )
     protoEntity->set_bid( arqEntity.bid );
     if( arqEntity.size )
         protoEntity->set_size( *arqEntity.size );
+    if( arqEntity.spread )
+        protoEntity->set_spread( *arqEntity.spread );
+    protoEntity->set_is_firm( arqEntity.isFirm );
 }
 
 void toProto( ARQ::MD::Quote&& arqEntity, Quote* const protoEntity )
@@ -30,28 +42,43 @@ void toProto( ARQ::MD::Quote&& arqEntity, Quote* const protoEntity )
     protoEntity->set_bid( arqEntity.bid );
     if( arqEntity.size )
         protoEntity->set_size( *arqEntity.size );
+    if( arqEntity.spread )
+        protoEntity->set_spread( *arqEntity.spread );
+    protoEntity->set_is_firm( arqEntity.isFirm );
 }
 
 ARQ::MD::Quote fromProto( const Quote& protoEntity )
 {
     requireField( protoEntity.has_ask(), "Quote", "ask" );
     requireField( protoEntity.has_bid(), "Quote", "bid" );
-    return {
-        .ask  = protoEntity.ask(),
-        .bid  = protoEntity.bid(),
-        .size = protoEntity.has_size() ? std::optional<uint32_t>( protoEntity.size() ) : std::nullopt
+    ARQ::MD::Quote arqEntity{
+        .ask    = protoEntity.ask(),
+        .bid    = protoEntity.bid(),
+        .size   = protoEntity.has_size() ? std::optional<uint32_t>( protoEntity.size() ) : std::nullopt,
+        .spread = protoEntity.has_spread() ? std::optional<double>( protoEntity.spread() ) : std::nullopt,
+        .isFirm = protoEntity.has_is_firm() ? protoEntity.is_firm() : bool( true )
     };
+    ARQ::MD::Upcasters::upcast( arqEntity, ARQ::MD::Legacy::QuoteLegacyFieldsR1{
+        .lotSize = protoEntity.has_lot_size() ? std::optional<uint8_t>( static_cast<uint8_t>( protoEntity.lot_size() ) ) : std::nullopt
+    } );
+    return arqEntity;
 }
 
 ARQ::MD::Quote fromProto( Quote&& protoEntity )
 {
     requireField( protoEntity.has_ask(), "Quote", "ask" );
     requireField( protoEntity.has_bid(), "Quote", "bid" );
-    return {
-        .ask  = protoEntity.ask(),
-        .bid  = protoEntity.bid(),
-        .size = protoEntity.has_size() ? std::optional<uint32_t>( protoEntity.size() ) : std::nullopt
+    ARQ::MD::Quote arqEntity{
+        .ask    = protoEntity.ask(),
+        .bid    = protoEntity.bid(),
+        .size   = protoEntity.has_size() ? std::optional<uint32_t>( protoEntity.size() ) : std::nullopt,
+        .spread = protoEntity.has_spread() ? std::optional<double>( protoEntity.spread() ) : std::nullopt,
+        .isFirm = protoEntity.has_is_firm() ? protoEntity.is_firm() : bool( true )
     };
+    ARQ::MD::Upcasters::upcast( arqEntity, ARQ::MD::Legacy::QuoteLegacyFieldsR1{
+        .lotSize = protoEntity.has_lot_size() ? std::optional<uint8_t>( static_cast<uint8_t>( protoEntity.lot_size() ) ) : std::nullopt
+    } );
+    return arqEntity;
 }
 
 // --- Converters for Fixing ---
@@ -237,3 +264,8 @@ ARQProtobuf_API void toProto( ARQ::MD::RecordCollection&& arqObj, RecordCollecti
 }
 
 }
+#if defined( _MSC_VER )
+#pragma warning( pop )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic pop
+#endif

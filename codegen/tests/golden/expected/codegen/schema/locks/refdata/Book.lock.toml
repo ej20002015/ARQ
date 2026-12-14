@@ -87,3 +87,92 @@ optional = true
 column = "OpenedTs"
 format = "DateTime"
 ui_read_only = false
+
+[[fields]]
+id = 6
+name = "trader"
+status = "deprecated"
+type = "string"
+proto_type = "string"
+is_message_type = false
+cpp_type = "std::string"
+sql_type = "String"
+optional = false
+column = "Trader"
+comment = "Use desk instead."
+format = "String"
+ui_read_only = false
+
+[[fields]]
+id = 7
+name = "oldLimit"
+status = "retired"
+type = "double"
+proto_type = "double"
+is_message_type = false
+cpp_type = "double"
+sql_type = "Float64"
+optional = true
+column = "OldLimit"
+note = "Replaced by limit."
+format = "Decimal"
+ui_read_only = false
+
+[[fields]]
+id = 8
+name = "currency"
+status = "active"
+type = "string"
+proto_type = "string"
+is_message_type = false
+cpp_type = "std::string"
+sql_type = "String"
+optional = false
+default = "USD"
+column = "Currency"
+format = "String"
+ui_read_only = false
+
+[[fields]]
+id = 9
+name = "maxTrades"
+status = "active"
+type = "uint32"
+proto_type = "uint32"
+is_message_type = false
+cpp_type = "uint32_t"
+sql_type = "UInt32"
+optional = false
+default = 100
+column = "MaxTrades"
+format = "Integer"
+ui_read_only = false
+
+[[fields]]
+id = 10
+name = "owner"
+status = "legacy"
+type = "string"
+proto_type = "string"
+is_message_type = false
+cpp_type = "std::string"
+sql_type = "String"
+optional = false
+column = "Owner"
+note = "Split into desk and trader."
+format = "String"
+ui_read_only = false
+
+[[fields]]
+id = 11
+name = "expiryTs"
+status = "legacy"
+type = "datetime"
+proto_type = "uint64"
+is_message_type = false
+cpp_type = "Time::DateTime"
+sql_type = "DateTime64(6)"
+optional = false
+column = "ExpiryTs"
+format = "DateTime"
+ui_read_only = false

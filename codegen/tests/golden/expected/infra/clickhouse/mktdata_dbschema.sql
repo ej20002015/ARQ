@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS MktData.Quotes
     `Ask` Float64 ,
     `Bid` Float64 COMMENT 'Bid price.',
     `Size` Nullable(UInt32) ,
+    `Spread` Nullable(Float64) ,
+    `IsFirm` UInt8 DEFAULT 1 ,
+    `LotSize` Nullable(UInt8) ,
     `_IsActive` UInt8 COMMENT 'Indicates if the record is still active',
     `_LastUpdatedTs` Datetime64(6) DEFAULT now64(6) COMMENT 'The timestamp of the last update to this record',
     `_LastUpdatedBy` String COMMENT 'The user who last updated the record'

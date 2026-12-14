@@ -29,7 +29,7 @@ std::move( {{ value }} )
 {% endmacro %}
 
 {% macro require_fields(message, proto) %}
-{% for member in message.members if not member.optional %}
+{% for member in message.members if not member.optional and member.default is not defined %}
     requireField( {{ proto }}has_{{ member.name | snake_case }}(), "{{ message.name }}", "{{ member.name | snake_case }}" );
 {% endfor %}
 {% endmacro %}
@@ -57,7 +57,37 @@ std::move( *{{ proto }}mutable_{{ field }}() )
 {% endif %}
 {% if member.optional %}
 {% set value = proto + 'has_' + (member.name | snake_case) + '() ? std::optional<' + types[member.type].cpp + '>( ' + value + ' ) : std::nullopt' %}
+{% elif member.default is defined %}
+{% set value = proto + 'has_' + (member.name | snake_case) + '() ? ' + value + ' : ' + member.cpp_default_value %}
 {% endif %}
         .{{ member.name.ljust(width) }} = {{ value }}{{ '' if loop.last else ',' }}
 {% endfor %}
+{% endmacro %}
+
+{% macro legacy_initialisers(message, proto, types, move=false) %}
+{% set width = message.legacy_members | map(attribute='name') | map('length') | max %}
+{% for member in message.legacy_members %}
+{% set value = from_proto_value(member, proto, move) %}
+{% if types[member.type] is defined and types[member.type].narrowed_from_protobuf %}
+{% set value = 'static_cast<' + types[member.type].cpp + '>( ' + value + ' )' %}
+{% endif %}
+        .{{ member.name.ljust(width) }} = {{ proto }}has_{{ member.name | snake_case }}() ? std::optional<{{ types[member.type].cpp }}>( {{ value }} ) : std::nullopt{{ '' if loop.last else ',' }}
+{% endfor %}
+{% endmacro %}
+
+{# The body of an entity's fromProto, which hands any legacy fields to the entity's upcaster. #}
+{% macro from_proto_body(message, proto, types, ns, move=false) %}
+{% if message.legacy_members %}
+    {{ ns }}::{{ message.name }} arqEntity{
+{{ from_proto_initialisers(message, proto, types, move) | trim('\n') }}
+    };
+    {{ ns }}::Upcasters::upcast( arqEntity, {{ ns }}::Legacy::{{ message.legacy_struct }}{
+{{ legacy_initialisers(message, proto, types, move) | trim('\n') }}
+    } );
+    return arqEntity;
+{% else %}
+    return {
+{{ from_proto_initialisers(message, proto, types, move) | trim('\n') }}
+    };
+{% endif %}
 {% endmacro %}

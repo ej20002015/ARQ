@@ -35,6 +35,14 @@ message Book
     optional double limit = 3;
     optional bool is_internal = 4;
     optional uint64 opened_ts = 5;
+    /// Use desk instead.
+    optional string trader = 6 [deprecated = true];
+    optional string currency = 8;
+    optional uint32 max_trades = 9;
+    optional string owner = 10;
+    optional uint64 expiry_ts = 11;
+    reserved 7;
+    reserved "old_limit";
 }
 
 // A Record<Book> object
@@ -47,6 +55,7 @@ message BookRecord
 // A Region object
 message Region 
 {
+    option deprecated = true;
     optional string code = 1;
     optional int32 priority = 7;
 }

@@ -166,6 +166,10 @@ struct Book
     double limit;
     bool isInternal;
     std::optional<Time::DateTime> openedTs;
+    /// Use desk instead.
+    [[deprecated]] std::string trader;
+    std::string currency;
+    uint32_t maxTrades;
 };
 
 ARQ_REG_CATEGORY( RefData, Book )
@@ -174,9 +178,10 @@ template<>
 class Traits<Book>
 {
 public:
-    static constexpr std::string_view const name() { return "Book"; }
+    static constexpr std::string_view const name()     { return "Book"; }
+    static constexpr uint32_t         const revision() { return 1; }
 
-    static constexpr std::array<MemberInfo, 5> membersInfo =
+    static constexpr std::array<MemberInfo, 8> membersInfo =
     {
         MemberInfo {
             .name         = "desk",
@@ -227,6 +232,36 @@ public:
             .uiReadOnly   = false,
             .isPrimaryKey = false,
             .isOptional   = true
+        },
+        MemberInfo {
+            .name         = "trader",
+            .comment      = "Use desk instead.",
+            .physicalType = PhysicalType::String,
+            .indexType    = IndexType::None,
+            .format       = SemanticFormat::String,
+            .uiReadOnly   = false,
+            .isPrimaryKey = false,
+            .isOptional   = false
+        },
+        MemberInfo {
+            .name         = "currency",
+            .comment      = "",
+            .physicalType = PhysicalType::String,
+            .indexType    = IndexType::None,
+            .format       = SemanticFormat::String,
+            .uiReadOnly   = false,
+            .isPrimaryKey = false,
+            .isOptional   = false
+        },
+        MemberInfo {
+            .name         = "maxTrades",
+            .comment      = "",
+            .physicalType = PhysicalType::UInt32,
+            .indexType    = IndexType::None,
+            .format       = SemanticFormat::Integer,
+            .uiReadOnly   = false,
+            .isPrimaryKey = false,
+            .isOptional   = false
         }    
     };
 };
@@ -235,6 +270,7 @@ public:
 // -------------------- Region RefData entity --------------------
 
 /// Represents Region reference data.
+/// Deprecated
 struct Region
 {
     std::string code;
@@ -247,7 +283,8 @@ template<>
 class Traits<Region>
 {
 public:
-    static constexpr std::string_view const name() { return "Region"; }
+    static constexpr std::string_view const name()     { return "Region"; }
+    static constexpr uint32_t         const revision() { return 1; }
 
     static constexpr std::array<MemberInfo, 2> membersInfo =
     {

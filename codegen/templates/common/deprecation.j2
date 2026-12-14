@@ -1,0 +1,34 @@
+{#
+  Deprecated members carry [[deprecated]], so generated code that still reads and writes them
+  wraps itself in these to keep the warnings for hand-written callers only.
+#}
+
+{% macro cpp_attribute(member) -%}
+{%- if member.status == 'deprecated' -%}
+{{ '[[deprecated( ' + (member.note | cpp_string) + ' )]] ' if member.note else '[[deprecated]] ' }}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro suppress_begin(enabled) %}
+{% if enabled %}
+#if defined( _MSC_VER )
+#pragma warning( push )
+#pragma warning( disable : 4996 )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+
+{% endif %}
+{% endmacro %}
+
+{% macro suppress_end(enabled) %}
+{% if enabled %}
+
+#if defined( _MSC_VER )
+#pragma warning( pop )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic pop
+#endif
+{% endif %}
+{% endmacro %}

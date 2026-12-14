@@ -9,6 +9,7 @@ members = [
     { id = 3, name = "isActive",      type = "bool",     comment = "Indicates if the record is still active.", cpp_default = "true" },
     { id = 4, name = "lastUpdatedTs", type = "datetime", comment = "The timestamp of the last update to this record." },
     { id = 5, name = "lastUpdatedBy", type = "string",   comment = "The user who last updated the record." },
+    { id = 6, name = "source",        type = "string",   optional = true, status = "retired" },
 ]
 
 [[entities]]
@@ -21,6 +22,19 @@ members = [
     { id = 3, name = "ask",    type = "double" },
     { id = 1, name = "bid",    type = "double", comment = "Bid price." },
     { id = 2, name = "size",   type = "uint32", optional = true },
+    { id = 4, name = "spread", type = "double", status = "deprecated", optional = true },
+    { id = 5, name = "isFirm", type = "bool", default = true },
+    { id = 6, name = "lotSize", type = "uint8", status = "legacy" },
+]
+
+[[entities]]
+id = 3
+name = "Tick"
+name_plural = "Ticks"
+type_string = "TCK"
+status = "retired"
+members = [
+    { id = 1, name = "price", type = "double" },
 ]
 
 [[entities]]

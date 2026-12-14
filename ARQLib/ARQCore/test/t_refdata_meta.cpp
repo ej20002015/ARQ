@@ -29,6 +29,7 @@ void expectEntityMetadataMatchesTraits()
 	const Meta::EntityMetadata& metadata = Meta::get( Traits<T>::name() );
 
 	EXPECT_EQ( metadata.name, Traits<T>::name() );
+	EXPECT_EQ( metadata.revision, Traits<T>::revision() );
 	ASSERT_EQ( metadata.membersInfo.size(), Traits<T>::membersInfo.size() );
 	for( size_t i = 0; i < metadata.membersInfo.size(); ++i )
 		expectMemberInfoEqual( metadata.membersInfo[i], Traits<T>::membersInfo[i] );
