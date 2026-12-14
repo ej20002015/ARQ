@@ -1,6 +1,6 @@
 """The compatibility report printed by codegen (docs/design/schema-evolution.md section 8.3)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from classifier import Change, ChangeClass
@@ -15,6 +15,7 @@ class MessageResult:
     base: Optional[Dict[str, Any]]
     resolved: Optional[Dict[str, Any]]
     changes: List[Change]
+    migrations: List[Any] = field(default_factory=list)
 
     @property
     def schema_changed(self) -> bool:
@@ -31,7 +32,9 @@ def render(results: List[MessageResult], base_description: str) -> str:
     new = [r for r in results if r.base is None]
     if new:
         lines.extend(['', '## New messages', ''])
-        lines.extend(f"- `{r.kind}/{r.name}` (r{r.resolved['revision']})" for r in new)
+        for r in new:
+            lines.append(f"- `{r.kind}/{r.name}` (r{r.resolved['revision']})")
+            lines.extend(_migration_lines(r))
 
     for result in results:
         if result.base is None or not result.changes:
@@ -40,10 +43,21 @@ def render(results: List[MessageResult], base_description: str) -> str:
         for change in result.changes:
             lines.append(f'- **{change.change_class.value}**: {change.description}')
             lines.extend(f'  - {action}' for action in change.actions)
+        lines.extend(_migration_lines(result, indent=''))
 
     if not any(r.changes for r in results):
         lines.extend(['', 'No schema changes.'])
     return '\n'.join(lines) + '\n'
+
+
+def _migration_lines(result: MessageResult, indent: str = '  ') -> List[str]:
+    lines = []
+    for migration in result.migrations:
+        phase = 'post-deploy' if migration.path.name.endswith('__post.sql') else 'pre-deploy'
+        flags = ' (DESTRUCTIVE)' if migration.destructive else ''
+        flags += ' (needs hand-written SQL)' if migration.todos else ''
+        lines.append(f'{indent}- Migration, {phase}: `{migration.path.as_posix()}`{flags}')
+    return lines
 
 
 def _revisions(result: MessageResult) -> str:

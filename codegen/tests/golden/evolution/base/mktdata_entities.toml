@@ -1,0 +1,36 @@
+# The base of the migration golden test: what master holds before the change.
+[record_header]
+comment = "Metadata header common to all Market Data records."
+members = [
+    { id = 1, name = "id",            type = "string" },
+    { id = 2, name = "asofTs",        type = "datetime" },
+    { id = 3, name = "isActive",      type = "bool", cpp_default = "true" },
+    { id = 4, name = "lastUpdatedTs", type = "datetime" },
+    { id = 5, name = "lastUpdatedBy", type = "string" },
+]
+
+[[entities]]
+id = 1
+name = "Quote"
+name_plural = "Quotes"
+type_string = "QTE"
+comment = "A two-way quote."
+members = [
+    { id = 1, name = "bid",    type = "double", comment = "Bid price." },
+    { id = 2, name = "ask",    type = "double", default = 0.0 },
+    { id = 3, name = "size",   type = "uint8",  optional = true },
+    { id = 4, name = "venue",  type = "string", optional = true, comment = "Trading venue." },
+    { id = 5, name = "firm",   type = "bool" },
+    { id = 6, name = "spread", type = "double", default = 0.5 },
+]
+
+[[entities]]
+id = 2
+name = "Trade"
+name_plural = "Trades"
+type_string = "TRD"
+status = "deprecated"
+comment = "Trades."
+members = [
+    { id = 1, name = "price", type = "double" },
+]
