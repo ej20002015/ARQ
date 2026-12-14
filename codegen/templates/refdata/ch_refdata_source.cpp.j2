@@ -56,13 +56,13 @@ std::vector<ARQ::RD::Record<ARQ::RD::{{ entity.name }}>> CHEntitySource_{{ entit
 		SELECT
             UUID,
             {% for member in entity.members %}
-            argMax({{ member.name | capitalise_first }}, _LastUpdatedTs) AS max_{{ member.name | capitalise_first }},
+            argMax({{ member.column }}, _LastUpdatedTs) AS max_{{ member.column }},
             {% endfor %}
             argMax(_IsActive, _LastUpdatedTs) AS max_IsActive,
             max(_LastUpdatedTs) AS max_LastUpdatedTs,
             argMax(_LastUpdatedBy, _LastUpdatedTs) AS max_LastUpdatedBy,
             argMax(_Version, _LastUpdatedTs) AS max_Version
-		FROM RefData.{{ entity.name_plural }}
+		FROM {{ entity.physical.table }}
         GROUP BY UUID
 		HAVING max_IsActive = 1;
 	)";
@@ -173,9 +173,9 @@ void CHEntitySource_{{ entity.name }}::insert( const std::vector<ARQ::RD::Record
 		block.AppendColumn( "UUID", col_uuid );
         {% for member in entity.members %}
         {% if member.optional %}
-        block.AppendColumn( "{{ member.name | capitalise_first }}", std::make_shared<clickhouse::ColumnNullable>( col_{{ member.name }}, col_{{ member.name }}_nulls ) );
+        block.AppendColumn( "{{ member.column }}", std::make_shared<clickhouse::ColumnNullable>( col_{{ member.name }}, col_{{ member.name }}_nulls ) );
         {% else %}
-        block.AppendColumn( "{{ member.name | capitalise_first }}", col_{{ member.name }} );
+        block.AppendColumn( "{{ member.column }}", col_{{ member.name }} );
         {% endif %}
         {% endfor %}
         block.AppendColumn( "_IsActive", col_isActive );
@@ -183,7 +183,7 @@ void CHEntitySource_{{ entity.name }}::insert( const std::vector<ARQ::RD::Record
 		block.AppendColumn( "_LastUpdatedTs", col_lastUpdatedTs );
         block.AppendColumn( "_Version", col_Version );
 
-        conn.client().Insert( "RefData.{{ entity.name_plural }}", block );
+        conn.client().Insert( "{{ entity.physical.table }}", block );
     }
     catch( const std::exception& e )
     {

@@ -25,6 +25,9 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+      with:
+        # The base locks are read from the merge-base with origin/master
+        fetch-depth: 0
 
     - uses: actions/setup-python@v5
       with:
@@ -36,17 +39,24 @@ jobs:
     - name: Run generator tests
       run: python -m pytest codegen/tests -q
 
-    - name: Regenerate all outputs from definitions
+    - name: Regenerate locks and outputs, classifying changes against master
       run: >
         python codegen/script/gen.py
         --definitions-dir codegen/definitions
         --template-dir codegen/templates
         --output-dir .
+        --base-ref origin/master
 
-    - name: Fail if checked-in generated outputs are stale
+    - name: Publish the schema compatibility report
+      if: always()
+      run: '[ -f codegen/schema_report.md ] && cat codegen/schema_report.md >> "$GITHUB_STEP_SUMMARY" || true'
+
+    - name: Fail if checked-in locks or generated outputs are stale
       run: |
-        if ! git diff --exit-code; then
-          echo "::error::Generated outputs differ from the definitions/templates. Run ./bld.sh cg and commit the result."
+        if [ -n "$(git status --porcelain)" ]; then
+          git status --short
+          git diff
+          echo "::error::Locks or generated outputs differ from the definitions/templates. Run ./bld.sh cg and commit the result."
           exit 1
         fi
 

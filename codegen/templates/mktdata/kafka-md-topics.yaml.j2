@@ -23,11 +23,11 @@
 apiVersion: kafka.strimzi.io/v1beta2
 kind: KafkaTopic
 metadata:
-  name: arq-mktdata-observations-{{ entity.name | lower }}
+  name: {{ entity.physical.observation_topic_resource }}
   labels:
     strimzi.io/cluster: kafka-cluster
 spec:
-  topicName: ARQ.MktData.Observations.{{ entity.type_string }}
+  topicName: {{ entity.physical.observation_topic }}
   partitions: 4
   replicas: 3
   config:
@@ -56,11 +56,11 @@ spec:
 apiVersion: kafka.strimzi.io/v1beta2
 kind: KafkaTopic
 metadata:
-  name: arq-mktdata-current-{{ entity.name | lower }}
+  name: {{ entity.physical.current_topic_resource }}
   labels:
     strimzi.io/cluster: kafka-cluster
 spec:
-  topicName: ARQ.MktData.Current.{{ entity.type_string }}
+  topicName: {{ entity.physical.current_topic }}
   partitions: 4
   replicas: 3
   config:

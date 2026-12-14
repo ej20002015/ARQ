@@ -15,8 +15,8 @@ Type getTypeFromObservationTopic( const std::string_view topic )
     switch( Str::constexprHash( topic ) )
     {
         {% for entity in entities %}
-        case Str::constexprHash( "ARQ.MktData.Observations.{{ entity.type_string }}" ):
-            if( topic == "ARQ.MktData.Observations.{{ entity.type_string }}" )
+        case Str::constexprHash( "{{ entity.physical.observation_topic }}" ):
+            if( topic == "{{ entity.physical.observation_topic }}" )
                 return Type::{{ entity.type_string }};
             break;
         {% endfor %}
@@ -30,8 +30,8 @@ Type getTypeFromCurrentTopic( const std::string_view topic )
     switch( Str::constexprHash( topic ) )
     {
         {% for entity in entities %}
-        case Str::constexprHash( "ARQ.MktData.Current.{{ entity.type_string }}" ):
-            if( topic == "ARQ.MktData.Current.{{ entity.type_string }}" )
+        case Str::constexprHash( "{{ entity.physical.current_topic }}" ):
+            if( topic == "{{ entity.physical.current_topic }}" )
                 return Type::{{ entity.type_string }};
             break;
         {% endfor %}

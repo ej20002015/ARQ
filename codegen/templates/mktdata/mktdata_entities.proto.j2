@@ -39,17 +39,21 @@ message {{ entity.name }}
 }
 
 // A Record<{{ entity.name }}> object
-message {{ entity.name }}Record 
+{% set wrapper = entity.wrappers['{Entity}Record'] %}
+message {{ wrapper.name }} 
 {
-    RecordHeader header = 1;
-    {{ entity.name }} data = 2;
+    {% for member in wrapper.members %}
+    {%+ if not member.is_message_type %}optional {% endif %}{{ member.proto_type }} {{ member.name | snake_case }} = {{ member.id }};
+    {% endfor %}
 }
 
 // A {{ entity.name }} RecordMessage object
-message {{ entity.name }}RecordMessage 
+{% set wrapper = entity.wrappers['{Entity}RecordMessage'] %}
+message {{ wrapper.name }} 
 {
-    {{ entity.name }}Record record = 1;
-    optional string mkt_name = 2;
+    {% for member in wrapper.members %}
+    {%+ if not member.is_message_type %}optional {% endif %}{{ member.proto_type }} {{ member.name | snake_case }} = {{ member.id }};
+    {% endfor %}
 }
 
 {% endfor %}

@@ -13,6 +13,7 @@ obj/
 
 # Codegen
 codegen/script/.codegen_cache.json
+codegen/schema_report.md
 
 # Python
 .venv

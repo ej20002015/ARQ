@@ -20,6 +20,12 @@ import json
 import hashlib
 import time
 
+from classifier import ChangeClass, classify
+import locks
+from locks import KindLocks, LockError
+import report
+from report import MessageResult
+
 
 class CodeGenerationError(Exception):
     """Custom exception for code generation errors."""
@@ -31,6 +37,7 @@ PROTOBUF_MAX_FIELD_NUMBER = 536_870_911
 PROTOBUF_RESERVED_RANGE = range(19_000, 20_000)
 
 TYPES_FILE = 'types.toml'
+REPORT_PATH = Path('codegen') / 'schema_report.md'
 
 
 def validate_ids(items: List[Tuple[str, Any]], owner: str, what: str) -> None:
@@ -60,6 +67,14 @@ def validate_ids(items: List[Tuple[str, Any]], owner: str, what: str) -> None:
         if item_id in seen:
             raise CodeGenerationError(f"{label} uses id {item_id}, already used by '{seen[item_id]}'")
         seen[item_id] = item_name
+
+
+def reject_unimplemented_attributes(data: Dict[str, Any], label: str) -> None:
+    # Locks and the classifier already model these, but nothing renders them yet
+    # (docs/design/schema-evolution.md section 11, step 5).
+    for attribute in ('status', 'default', 'note'):
+        if attribute in data:
+            raise CodeGenerationError(f"{label} sets '{attribute}', which isn't supported yet")
 
 
 def default_format(type_alias: str) -> Optional[str]:
@@ -97,6 +112,7 @@ class Message:
             raise CodeGenerationError(f"Message in {source_file} is missing a name")
 
         self.label = f"'{self.name}' in {source_file}"
+        reject_unimplemented_attributes(data, self.label)
 
         validate_ids(
             [(member.get('name'), member.get('id')) for member in self.members],
@@ -116,6 +132,7 @@ class Message:
         return self.data.setdefault('members', [])
 
     def _resolve_member(self, member: Dict[str, Any], types: Dict[str, Any]) -> None:
+        reject_unimplemented_attributes(member, f"{self.label} member '{member.get('name')}'")
         type_name = member.get('type')
         type_info = types.get(type_name)
         if type_info is None:
@@ -141,16 +158,46 @@ class Message:
         member['is_message_type'] = type_info.get('protobuf_message', False)
 
 
+ENTITY_PLACEHOLDER = '{Entity}'
+
+
+def resolve_wrapper(data: Dict[str, Any], owner: str, types: Dict[str, Any]) -> Dict[str, Any]:
+    """Resolve a profile wrapper: a message generated once per entity, whose name and fields may
+    contain ENTITY_PLACEHOLDER. A member gives either a `type` alias or the proto `message` it holds.
+    """
+    label = f"Wrapper '{data['name']}' of the {owner} profile"
+    validate_ids([(m['name'], m['id']) for m in data['members']], label, 'member')
+    members = []
+    for member in data['members']:
+        resolved = {'id': member['id'], 'name': member['name']}
+        if 'message' in member:
+            resolved.update(proto_type=member['message'], is_message_type=True)
+        else:
+            type_info = types[member['type']]
+            resolved.update(type=member['type'], proto_type=type_info['protobuf'],
+                            is_message_type=type_info.get('protobuf_message', False))
+        resolved['optional'] = False
+        members.append(resolved)
+    return {'name': data['name'], 'members': members}
+
+
 class Profile:
     """The extras one kind of entity gets on top of the core message model.
 
     `kind` names the templates directory (codegen/templates/<kind>). `definitions_file` holds the
-    kind's `[[entities]]` and the `[record_header]` every record of the kind carries.
+    kind's `[[entities]]` and the `[record_header]` every record of the kind carries. `wrappers`
+    are the messages the profile's templates generate around each entity; they are locked like
+    any other message.
     """
 
     kind: str = ''
     definitions_file: str = ''
     header_name = 'RecordHeader'
+    wrappers: List[Dict[str, Any]] = []
+
+    def physical_names(self, entity: Message) -> Dict[str, str]:
+        """Names of the storage and topics created for a new entity. Pinned in its lock from then on."""
+        raise NotImplementedError
 
     def validate(self, entity: Message) -> None:
         for member in entity.members:
@@ -161,48 +208,128 @@ class Profile:
                 )
 
 
+RECORD_WRAPPER = {'name': '{Entity}Record', 'members': [
+    {'id': 1, 'name': 'header', 'message': 'RecordHeader'},
+    {'id': 2, 'name': 'data',   'message': '{Entity}'},
+]}
+
+
 class RefDataProfile(Profile):
     kind = 'refdata'
     definitions_file = 'refdata_entities.toml'
+    wrappers = [
+        RECORD_WRAPPER,
+        {'name': 'Upsert{Entity}', 'members': [
+            {'id': 1, 'name': 'targetUUID',      'type': 'uuid'},
+            {'id': 2, 'name': '{Entity}',        'message': 'ARQ.Proto.RD.{Entity}'},
+            {'id': 3, 'name': 'updatedBy',       'type': 'string'},
+            {'id': 4, 'name': 'expectedVersion', 'type': 'uint32'},
+        ]},
+        {'name': 'Deactivate{Entity}', 'members': [
+            {'id': 1, 'name': 'targetUUID',      'type': 'uuid'},
+            {'id': 2, 'name': 'updatedBy',       'type': 'string'},
+            {'id': 3, 'name': 'expectedVersion', 'type': 'uint32'},
+        ]},
+    ]
+
+    def physical_names(self, entity: Message) -> Dict[str, str]:
+        name = entity.name
+        return {
+            'table': f"RefData.{entity.data['name_plural']}",
+            'update_topic': f"ARQ.RefData.Updates.{name}",
+            'command_topic': f"ARQ.RefData.Commands.{name}",
+            'update_topic_resource': f"arq-refdata-updates-{name.lower()}",
+            'command_topic_resource': f"arq-refdata-commands-{name.lower()}",
+        }
 
     def validate(self, entity: Message) -> None:
         super().validate(entity)
         key = entity.data.get('key')
-        key_type = None
-        if key:
-            key_type = next((m.get('type') for m in entity.members if m.get('name') == key), None)
-            if not key_type:
-                raise CodeGenerationError(
-                    f"Entity {entity.label} defines key '{key}' but no matching member found"
-                )
-        entity.data['key_type'] = key_type
+        if key and not any(m.get('name') == key for m in entity.members):
+            raise CodeGenerationError(
+                f"Entity {entity.label} defines key '{key}' but no matching member found"
+            )
 
-        has_indices = False
         for member in entity.members:
-            if member.get('index_type', 'None') != 'None':
-                if member.get('type') != 'string':
-                    raise CodeGenerationError(
-                        f"Entity {entity.label} has specified index type on a non-string member - "
-                        f"this is not supported"
-                    )
-                has_indices = True
-        entity.data['has_indices'] = has_indices
+            if member.get('index_type', 'None') != 'None' and member.get('type') != 'string':
+                raise CodeGenerationError(
+                    f"Entity {entity.label} has specified index type on a non-string member - "
+                    f"this is not supported"
+                )
 
 
 class MktDataProfile(Profile):
     kind = 'mktdata'
     definitions_file = 'mktdata_entities.toml'
+    wrappers = [
+        RECORD_WRAPPER,
+        {'name': '{Entity}RecordMessage', 'members': [
+            {'id': 1, 'name': 'record',  'message': '{Entity}Record'},
+            {'id': 2, 'name': 'mktName', 'type': 'string'},
+        ]},
+    ]
+
+    def physical_names(self, entity: Message) -> Dict[str, str]:
+        name = entity.name
+        type_string = entity.data.get('type_string')
+        return {
+            'table': f"MktData.{entity.data['name_plural']}",
+            'type_string': type_string,
+            'observation_topic': f"ARQ.MktData.Observations.{type_string}",
+            'current_topic': f"ARQ.MktData.Current.{type_string}",
+            'observation_topic_resource': f"arq-mktdata-observations-{name.lower()}",
+            'current_topic_resource': f"arq-mktdata-current-{name.lower()}",
+        }
+
+    def validate(self, entity: Message) -> None:
+        super().validate(entity)
+        if not entity.data.get('type_string'):
+            raise CodeGenerationError(f"Entity {entity.label} is missing its 'type_string'")
 
 
 PROFILES: List[Profile] = [RefDataProfile(), MktDataProfile()]
 
 
+def template_member(field: Dict[str, Any]) -> Dict[str, Any]:
+    member = dict(field)
+    if 'cpp_type' in field:
+        cpp_type = field['cpp_type']
+        member['cpp_storage_type'] = f"std::optional<{cpp_type}>" if field['optional'] else cpp_type
+    return member
+
+
+def template_message(lock: Dict[str, Any]) -> Dict[str, Any]:
+    message = {key: value for key, value in lock.items() if key != 'fields'}
+    message['members'] = [template_member(field) for field in lock['fields']]
+    return message
+
+
+def template_entity(lock: Dict[str, Any], wrappers: List[Dict[str, Any]]) -> Dict[str, Any]:
+    entity = template_message(lock)
+    entity['type_string'] = lock['physical'].get('type_string')
+    entity['has_indices'] = any(m.get('index_type', 'None') != 'None' for m in entity['members'])
+
+    def expand(text: str) -> str:
+        return text.replace(ENTITY_PLACEHOLDER, lock['name'])
+
+    entity['wrappers'] = {
+        wrapper['name']: {
+            'name': expand(wrapper['name']),
+            'members': [{**field, 'name': expand(field['name']), 'proto_type': expand(field['proto_type'])}
+                        for field in wrapper['fields']],
+        }
+        for wrapper in wrappers
+    }
+    return entity
+
+
 class Definitions:
     """Everything one profile's definitions file resolves to."""
 
-    def __init__(self, header: Message, entities: List[Message]):
+    def __init__(self, header: Message, entities: List[Message], wrappers: List[Dict[str, Any]]):
         self.header = header
         self.entities = entities
+        self.wrappers = wrappers
 
 
 class TemplateMetadata:
@@ -259,13 +386,21 @@ class CodeGenerator:
         template_dir: Path,
         output_dir: Path,
         cache_file: Optional[Path] = None,
+        base_ref: Optional[str] = None,
+        base_locks: Optional[Dict[str, KindLocks]] = None,
     ):
+        """Base locks come from `base_locks` if given, else from the merge-base of HEAD and
+        `base_ref` in the git repository at `output_dir`. With neither, every message is new."""
         self.definitions_dir = definitions_dir
         self.template_dir = template_dir
         self.output_dir = output_dir
+        self.base_ref = base_ref
+        self.base_locks = base_locks
         self.types_data: Dict[str, Any] = {}
         self.profiles: Dict[str, Profile] = {profile.kind: profile for profile in PROFILES}
         self.definitions_by_kind: Dict[str, Definitions] = {}
+        self.locks_by_kind: Dict[str, KindLocks] = {}
+        self.results: List[MessageResult] = []
         self.jinja_env = None
         self.cache_file = cache_file or Path(__file__).parent.resolve() / '.codegen_cache.json'
         self._cache: Dict[str, Any] = {}
@@ -330,7 +465,8 @@ class CodeGenerator:
                 raise CodeGenerationError(f"Error processing {filepath.name}: {e}")
 
             validate_ids([(e.name, e.id) for e in entities], filepath.name, 'entity')
-            self.definitions_by_kind[kind] = Definitions(header, entities)
+            wrappers = [resolve_wrapper(w, kind, types) for w in profile.wrappers]
+            self.definitions_by_kind[kind] = Definitions(header, entities, wrappers)
 
     def setup_jinja_environment(self) -> None:
         """Set up the Jinja2 environment for template rendering."""
@@ -373,13 +509,87 @@ class CodeGenerator:
         text = re.sub('([a-z])([A-Z])', r'\1_\2', text)
         return text.lower()
 
+    def _read_base_locks(self) -> Tuple[Dict[str, KindLocks], str]:
+        if self.base_locks is not None:
+            return self.base_locks, 'base locks supplied by the caller'
+        if not self.base_ref:
+            return {}, 'nothing (every message is new)'
+        commit = locks.git_merge_base(self.output_dir, self.base_ref)
+        return locks.read_git_locks(self.output_dir, commit), f'{self.base_ref} at {commit[:12]}, where this branch forked from it'
+
+    def resolve_locks(self) -> None:
+        """Resolve the definitions against the base locks, classify every change, write the
+        report and, unless a change is rejected, the locks."""
+        try:
+            base_by_kind, base_description = self._read_base_locks()
+        except LockError as e:
+            raise CodeGenerationError(str(e))
+
+        types = self.types_data.get('types', {})
+        self.results = []
+        self.locks_by_kind = {}
+        for kind, definitions in self.definitions_by_kind.items():
+            profile = self.profiles[kind]
+            base = base_by_kind.get(kind, KindLocks())
+            resolved = KindLocks()
+
+            for entity in definitions.entities:
+                base_lock = base.entities.get(entity.id)
+                if base_lock and 'type_string' in base_lock['physical'] \
+                        and entity.data.get('type_string') != base_lock['physical']['type_string']:
+                    raise CodeGenerationError(
+                        f"Entity {entity.label} changes type_string from "
+                        f"'{base_lock['physical']['type_string']}': it names topics and stored "
+                        f"data, so it is permanent"
+                    )
+                resolved.entities[entity.id] = locks.message_lock(
+                    kind, entity.data, types, base_lock, with_columns=True,
+                    physical=profile.physical_names(entity))
+
+            for message in [definitions.header.data, *definitions.wrappers]:
+                resolved.wrappers[message['name']] = locks.message_lock(
+                    kind, message, types, base.wrappers.get(message['name']), with_columns=False)
+
+            self._classify(kind, base.entities, resolved.entities)
+            self._classify(kind, base.wrappers, resolved.wrappers)
+            self.locks_by_kind[kind] = resolved
+
+        text = report.render(self.results, base_description)
+        print('\n' + text)
+        report_path = self.output_dir / REPORT_PATH
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(report_path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(text)
+
+        rejected = [r.name for r in self.results if r.has(ChangeClass.REJECTED)]
+        if rejected:
+            raise CodeGenerationError(
+                f"Rejected schema changes to {', '.join(rejected)}; see {report_path}"
+            )
+        locks.write_locks(self.output_dir, self.locks_by_kind)
+
+    def _classify(self, kind: str, base: Dict[Any, Dict[str, Any]],
+                  resolved: Dict[Any, Dict[str, Any]]) -> None:
+        for key in [*resolved, *(k for k in base if k not in resolved)]:
+            base_lock, lock = base.get(key), resolved.get(key)
+            try:
+                changes = classify(base_lock, lock)
+            except NotImplementedError as e:
+                raise CodeGenerationError(str(e))
+            result = MessageResult(kind, (lock or base_lock)['name'], base_lock, lock, changes)
+            if base_lock and lock and result.schema_changed:
+                lock['revision'] = base_lock['revision'] + 1
+            self.results.append(result)
+
     def template_data(self, kind: str) -> Dict[str, Any]:
-        """The data model every template of `kind` renders from."""
-        definitions = self.definitions_by_kind[kind]
+        """The data model every template of `kind` renders from, built from the locks only."""
+        kind_locks = self.locks_by_kind[kind]
+        profile = self.profiles[kind]
+        wrappers = [lock for name, lock in kind_locks.wrappers.items() if name != profile.header_name]
         return {
             'types': self.types_data.get('types', {}),
-            'header': definitions.header.data,
-            'entities': [entity.data for entity in definitions.entities],
+            'header': template_message(kind_locks.wrappers[profile.header_name]),
+            'entities': [template_entity(lock, wrappers) for lock in kind_locks.entities.values()],
         }
 
     def generate_for_kind(self, kind: str) -> None:
@@ -401,6 +611,8 @@ class CodeGenerator:
             print(f"  - No templates found in {kind_template_dir}")
             return
 
+        if kind not in self.locks_by_kind:
+            self.resolve_locks()
         data_model = self.template_data(kind)
         for template_path in template_paths:
             self._process_template(template_path, data_model)
@@ -460,8 +672,15 @@ class CodeGenerator:
         )
         template_names = sorted(self._get_template_dependencies(relative_template_path))
 
+        locks_dir = self.output_dir / locks.LOCKS_DIR
+        lock_paths = sorted(
+            (path for path in locks_dir.rglob('*') if path.is_file()),
+            key=lambda path: path.relative_to(locks_dir).as_posix(),
+        ) if locks_dir.exists() else []
+
         self._update_signature(hasher, 'generator', script_dir, generator_paths)
         self._update_signature(hasher, 'definition', self.definitions_dir, definition_paths)
+        self._update_signature(hasher, 'lock', locks_dir, lock_paths)
 
         for template_name in template_names:
             template_path = self.template_dir / template_name
@@ -520,6 +739,9 @@ class CodeGenerator:
 
     def generate_all(self, target_kind: Optional[str] = None) -> None:
         """Generate code for every loaded kind or for one."""
+        print("\n--- Resolving Locks ---")
+        self.resolve_locks()
+
         print("\n--- Generating Files ---")
 
         if target_kind:
@@ -590,10 +812,22 @@ def main():
         help="List the kinds that have definitions and exit"
     )
 
+    parser.add_argument(
+        '--base-ref',
+        default='origin/master',
+        help="The base locks are read from the merge-base of HEAD and this ref (default: origin/master)"
+    )
+    parser.add_argument(
+        '--no-base',
+        action='store_true',
+        help="Treat every message as new instead of reading base locks from git"
+    )
+
     args = parser.parse_args()
 
     try:
-        generator = CodeGenerator(args.definitions_dir, args.template_dir, args.output_dir)
+        generator = CodeGenerator(args.definitions_dir, args.template_dir, args.output_dir,
+                                  base_ref=None if args.no_base else args.base_ref)
 
         if args.list_kinds:
             available_kinds = generator.get_available_kinds()

@@ -15,8 +15,8 @@ std::string_view getEntityNameFromCommandTopic( const std::string_view topic )
     switch( Str::constexprHash( topic ) )
     {
         {% for entity in entities %}
-        case Str::constexprHash( "ARQ.RefData.Commands.{{ entity.name }}" ):
-            if( topic == "ARQ.RefData.Commands.{{ entity.name }}" )
+        case Str::constexprHash( "{{ entity.physical.command_topic }}" ):
+            if( topic == "{{ entity.physical.command_topic }}" )
                 return Traits<{{ entity.name }}>::name();
             break;
         {% endfor %}
@@ -30,8 +30,8 @@ std::string_view getEntityNameFromUpdateTopic( const std::string_view topic )
     switch( Str::constexprHash( topic ) )
     {
         {% for entity in entities %}
-        case Str::constexprHash( "ARQ.RefData.Updates.{{ entity.name }}" ):
-            if( topic == "ARQ.RefData.Updates.{{ entity.name }}" )
+        case Str::constexprHash( "{{ entity.physical.update_topic }}" ):
+            if( topic == "{{ entity.physical.update_topic }}" )
                 return Traits<{{ entity.name }}>::name();
             break;
         {% endfor %}
