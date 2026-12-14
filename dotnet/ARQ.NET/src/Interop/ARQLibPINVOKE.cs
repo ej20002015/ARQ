@@ -1211,6 +1211,12 @@ class ARQLibPINVOKE {
   [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_Meta_EntityMetadata_name_get")]
   public static extern string ARQ_RD_Meta_EntityMetadata_name_get(global::System.Runtime.InteropServices.HandleRef jarg1);
 
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_Meta_EntityMetadata_revision_set")]
+  public static extern void ARQ_RD_Meta_EntityMetadata_revision_set(global::System.Runtime.InteropServices.HandleRef jarg1, uint jarg2);
+
+  [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_Meta_EntityMetadata_revision_get")]
+  public static extern uint ARQ_RD_Meta_EntityMetadata_revision_get(global::System.Runtime.InteropServices.HandleRef jarg1);
+
   [global::System.Runtime.InteropServices.DllImport("ARQLib_csharp", EntryPoint="CSharp_ARQ_RD_Meta_EntityMetadata_membersInfo_set")]
   public static extern void ARQ_RD_Meta_EntityMetadata_membersInfo_set(global::System.Runtime.InteropServices.HandleRef jarg1, global::System.Runtime.InteropServices.HandleRef jarg2);
 

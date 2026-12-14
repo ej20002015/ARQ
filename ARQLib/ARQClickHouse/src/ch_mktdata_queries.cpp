@@ -26,13 +26,13 @@ std::vector<Record<FXRate>> select( CHConn& conn, const std::string_view mktName
     static constexpr auto SELECT_STMT = R"(
 		SELECT
             ID,
-            argMax(Mid, (AsofTs, _LastUpdatedTs)) AS max_Mid,
-            argMax(Bid, (AsofTs, _LastUpdatedTs)) AS max_Bid,
-            argMax(Ask, (AsofTs, _LastUpdatedTs)) AS max_Ask,
-            argMax(AsofTs, (AsofTs, _LastUpdatedTs)) AS max_AsofTs,
-            argMax(_IsActive, (AsofTs, _LastUpdatedTs)) AS max_IsActive,
-            argMax(_LastUpdatedTs, (AsofTs, _LastUpdatedTs)) AS max_LastUpdatedTs,
-            argMax(_LastUpdatedBy, (AsofTs, _LastUpdatedTs)) AS max_LastUpdatedBy
+            argMax(tuple(Mid), (AsofTs, _LastUpdatedTs)).1 AS max_Mid,
+            argMax(tuple(Bid), (AsofTs, _LastUpdatedTs)).1 AS max_Bid,
+            argMax(tuple(Ask), (AsofTs, _LastUpdatedTs)).1 AS max_Ask,
+            argMax(tuple(AsofTs), (AsofTs, _LastUpdatedTs)).1 AS max_AsofTs,
+            argMax(tuple(_IsActive), (AsofTs, _LastUpdatedTs)).1 AS max_IsActive,
+            argMax(tuple(_LastUpdatedTs), (AsofTs, _LastUpdatedTs)).1 AS max_LastUpdatedTs,
+            argMax(tuple(_LastUpdatedBy), (AsofTs, _LastUpdatedTs)).1 AS max_LastUpdatedBy
 		FROM MktData.FXRates
         WHERE MarketName = '{0}' {1}
         GROUP BY ID
@@ -158,17 +158,17 @@ std::vector<Record<EQPrice>> select( CHConn& conn, const std::string_view mktNam
     static constexpr auto SELECT_STMT = R"(
 		SELECT
             ID,
-            argMax(Last, (AsofTs, _LastUpdatedTs)) AS max_Last,
-            argMax(Bid, (AsofTs, _LastUpdatedTs)) AS max_Bid,
-            argMax(Ask, (AsofTs, _LastUpdatedTs)) AS max_Ask,
-            argMax(Open, (AsofTs, _LastUpdatedTs)) AS max_Open,
-            argMax(Close, (AsofTs, _LastUpdatedTs)) AS max_Close,
-            argMax(Volume, (AsofTs, _LastUpdatedTs)) AS max_Volume,
-            argMax(Vwap, (AsofTs, _LastUpdatedTs)) AS max_Vwap,
-            argMax(AsofTs, (AsofTs, _LastUpdatedTs)) AS max_AsofTs,
-            argMax(_IsActive, (AsofTs, _LastUpdatedTs)) AS max_IsActive,
-            argMax(_LastUpdatedTs, (AsofTs, _LastUpdatedTs)) AS max_LastUpdatedTs,
-            argMax(_LastUpdatedBy, (AsofTs, _LastUpdatedTs)) AS max_LastUpdatedBy
+            argMax(tuple(Last), (AsofTs, _LastUpdatedTs)).1 AS max_Last,
+            argMax(tuple(Bid), (AsofTs, _LastUpdatedTs)).1 AS max_Bid,
+            argMax(tuple(Ask), (AsofTs, _LastUpdatedTs)).1 AS max_Ask,
+            argMax(tuple(Open), (AsofTs, _LastUpdatedTs)).1 AS max_Open,
+            argMax(tuple(Close), (AsofTs, _LastUpdatedTs)).1 AS max_Close,
+            argMax(tuple(Volume), (AsofTs, _LastUpdatedTs)).1 AS max_Volume,
+            argMax(tuple(Vwap), (AsofTs, _LastUpdatedTs)).1 AS max_Vwap,
+            argMax(tuple(AsofTs), (AsofTs, _LastUpdatedTs)).1 AS max_AsofTs,
+            argMax(tuple(_IsActive), (AsofTs, _LastUpdatedTs)).1 AS max_IsActive,
+            argMax(tuple(_LastUpdatedTs), (AsofTs, _LastUpdatedTs)).1 AS max_LastUpdatedTs,
+            argMax(tuple(_LastUpdatedBy), (AsofTs, _LastUpdatedTs)).1 AS max_LastUpdatedBy
 		FROM MktData.EQPrices
         WHERE MarketName = '{0}' {1}
         GROUP BY ID

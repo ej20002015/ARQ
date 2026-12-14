@@ -22,12 +22,29 @@ members = [
     { id = 3, name = "limit",      type = "double", ui_read_only = true },
     { id = 4, name = "isInternal", type = "bool" },
     { id = 5, name = "openedTs",   type = "datetime", optional = true },
+    { id = 6, name = "trader",     type = "string", comment = "Use desk instead.", status = "deprecated" },
+    { id = 7, name = "oldLimit",   type = "double", optional = true, status = "retired", note = "Replaced by limit." },
+    { id = 8, name = "currency",   type = "string", default = "USD" },
+    { id = 9, name = "maxTrades",  type = "uint32", default = 100 },
+    { id = 10, name = "owner",     type = "string", status = "legacy", note = "Split into desk and trader." },
+    { id = 11, name = "expiryTs",  type = "datetime", status = "legacy" },
+]
+
+[[entities]]
+id = 2
+name = "Desk"
+name_plural = "Desks"
+status = "retired"
+note = "Folded into Book."
+members = [
+    { id = 1, name = "code", type = "string" },
 ]
 
 [[entities]]
 id = 1
 name = "Region"
 name_plural = "Regions"
+status = "deprecated"
 members = [
     { id = 1, name = "code",     type = "string", index_type = "Unique" },
     { id = 7, name = "priority", type = "int32", format = "Integer" },

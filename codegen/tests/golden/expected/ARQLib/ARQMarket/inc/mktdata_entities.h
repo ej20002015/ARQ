@@ -115,6 +115,8 @@ struct Quote
     /// Bid price.
     double bid;
     std::optional<uint32_t> size;
+    [[deprecated]] std::optional<double> spread;
+    bool isFirm;
 };
 
 ARQ_REG_CATEGORY( MktData, Quote )
@@ -126,8 +128,9 @@ public:
     static constexpr std::string_view const name()     { return "Quote"; }
     static constexpr std::string_view const type()     { return "QTE"; }
     static constexpr Type             const typeEnum() { return Type::QTE; }
+    static constexpr uint32_t         const revision() { return 1; }
 
-    static constexpr std::array<MemberInfo, 3> membersInfo =
+    static constexpr std::array<MemberInfo, 5> membersInfo =
     {
         MemberInfo {
             .name      = "ask",
@@ -146,6 +149,18 @@ public:
             .comment   = "",
             .type      = "uint32",
             .isOptional = true
+        },
+        MemberInfo {
+            .name      = "spread",
+            .comment   = "",
+            .type      = "double",
+            .isOptional = true
+        },
+        MemberInfo {
+            .name      = "isFirm",
+            .comment   = "",
+            .type      = "bool",
+            .isOptional = false
         }    
     };
 };
@@ -171,6 +186,7 @@ public:
     static constexpr std::string_view const name()     { return "Fixing"; }
     static constexpr std::string_view const type()     { return "FIX"; }
     static constexpr Type             const typeEnum() { return Type::FIX; }
+    static constexpr uint32_t         const revision() { return 1; }
 
     static constexpr std::array<MemberInfo, 4> membersInfo =
     {

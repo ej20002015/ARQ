@@ -11,6 +11,14 @@
 
 #include <proto_gen/refdata_entities.pb.h>
 
+#if defined( _MSC_VER )
+#pragma warning( push )
+#pragma warning( disable : 4996 )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+
 namespace ARQ::Proto::RD
 {
 
@@ -116,3 +124,8 @@ void ProtobufTypeSerialiser_RDRecord<ARQ::RD::Region>::deserialise( const Buffer
 }
 
 }
+#if defined( _MSC_VER )
+#pragma warning( pop )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic pop
+#endif

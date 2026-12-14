@@ -9,7 +9,17 @@
 
 #include "connection.h"
 
+#include <ARQCore/refdata_upcasters.h>
+
 #include <clickhouse/client.h>
+
+#if defined( _MSC_VER )
+#pragma warning( push )
+#pragma warning( disable : 4996 )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
 
 namespace ARQ::CH::RD
 {
@@ -49,15 +59,20 @@ std::vector<ARQ::RD::Record<ARQ::RD::Book>> CHEntitySource_Book::fetch() const
     static constexpr auto SELECT_STMT = R"(
 		SELECT
             UUID,
-            argMax(Desk, _LastUpdatedTs) AS max_Desk,
-            argMax(BookID, _LastUpdatedTs) AS max_BookID,
-            argMax(Limit, _LastUpdatedTs) AS max_Limit,
-            argMax(IsInternal, _LastUpdatedTs) AS max_IsInternal,
-            argMax(OpenedTs, _LastUpdatedTs) AS max_OpenedTs,
-            argMax(_IsActive, _LastUpdatedTs) AS max_IsActive,
+            argMax(tuple(Desk), _LastUpdatedTs).1 AS max_Desk,
+            argMax(tuple(BookID), _LastUpdatedTs).1 AS max_BookID,
+            argMax(tuple(Limit), _LastUpdatedTs).1 AS max_Limit,
+            argMax(tuple(IsInternal), _LastUpdatedTs).1 AS max_IsInternal,
+            argMax(tuple(OpenedTs), _LastUpdatedTs).1 AS max_OpenedTs,
+            argMax(tuple(Trader), _LastUpdatedTs).1 AS max_Trader,
+            argMax(tuple(Currency), _LastUpdatedTs).1 AS max_Currency,
+            argMax(tuple(MaxTrades), _LastUpdatedTs).1 AS max_MaxTrades,
+            argMax(tuple(_IsActive), _LastUpdatedTs).1 AS max_IsActive,
             max(_LastUpdatedTs) AS max_LastUpdatedTs,
-            argMax(_LastUpdatedBy, _LastUpdatedTs) AS max_LastUpdatedBy,
-            argMax(_Version, _LastUpdatedTs) AS max_Version
+            argMax(tuple(_LastUpdatedBy), _LastUpdatedTs).1 AS max_LastUpdatedBy,
+            argMax(tuple(_Version), _LastUpdatedTs).1 AS max_Version,
+            argMax(tuple(Owner), _LastUpdatedTs).1 AS legacy_Owner,
+            argMax(tuple(ExpiryTs), _LastUpdatedTs).1 AS legacy_ExpiryTs
 		FROM RefData.Books
         GROUP BY UUID
 		HAVING max_IsActive = 1;
@@ -76,10 +91,15 @@ std::vector<ARQ::RD::Record<ARQ::RD::Book>> CHEntitySource_Book::fetch() const
             auto col_limit = block[3]->As<clickhouse::ColumnFloat64>();
             auto col_isInternal = block[4]->As<clickhouse::ColumnUInt8>();
             auto col_openedTs = block[5]->As<clickhouse::ColumnNullable>();
-            auto col_isActive = block[6]->As<clickhouse::ColumnUInt8>();
-            auto col_lastUpdatedTs = block[7]->As<clickhouse::ColumnDateTime64>();
-            auto col_lastUpdatedBy = block[8]->As<clickhouse::ColumnString>();
-            auto col_Version = block[9]->As<clickhouse::ColumnUInt32>();
+            auto col_trader = block[6]->As<clickhouse::ColumnString>();
+            auto col_currency = block[7]->As<clickhouse::ColumnString>();
+            auto col_maxTrades = block[8]->As<clickhouse::ColumnUInt32>();
+            auto col_isActive = block[9]->As<clickhouse::ColumnUInt8>();
+            auto col_lastUpdatedTs = block[10]->As<clickhouse::ColumnDateTime64>();
+            auto col_lastUpdatedBy = block[11]->As<clickhouse::ColumnString>();
+            auto col_Version = block[12]->As<clickhouse::ColumnUInt32>();
+            auto legacy_owner = block[13]->As<clickhouse::ColumnNullable>();
+            auto legacy_expiryTs = block[14]->As<clickhouse::ColumnNullable>();
 
             results.reserve( results.size() + block.GetRowCount() );
             for( size_t i = 0; i < block.GetRowCount(); ++i )
@@ -90,11 +110,18 @@ std::vector<ARQ::RD::Record<ARQ::RD::Book>> CHEntitySource_Book::fetch() const
                 obj.data.bookID = col_bookID->At( i );
                 obj.data.limit = col_limit->At( i );
                 obj.data.isInternal = col_isInternal->At( i );
-                obj.data.openedTs = col_openedTs->IsNull( i ) ? std::nullopt : std::optional<Time::DateTime>( Time::DateTime( Time::Microseconds( col_openedTs->Nested()->As<clickhouse::ColumnDateTime64(6)>()->At( i ) ) ) );
+                obj.data.openedTs = col_openedTs->IsNull( i ) ? std::nullopt : std::optional<Time::DateTime>( Time::DateTime( Time::Microseconds( col_openedTs->Nested()->As<clickhouse::ColumnDateTime64>()->At( i ) ) ) );
+                obj.data.trader = col_trader->At( i );
+                obj.data.currency = col_currency->At( i );
+                obj.data.maxTrades = col_maxTrades->At( i );
                 obj.header.isActive = col_isActive->At( i );
                 obj.header.lastUpdatedTs = Time::DateTime( Time::Microseconds( col_lastUpdatedTs->At( i ) ) );
                 obj.header.lastUpdatedBy = col_lastUpdatedBy->At( i );
                 obj.header.version = col_Version->At( i );
+                ARQ::RD::Upcasters::upcast( obj.data, ARQ::RD::Legacy::BookLegacyFieldsR1{
+                    .owner = legacy_owner->IsNull( i ) ? std::nullopt : std::optional<std::string>( legacy_owner->Nested()->As<clickhouse::ColumnString>()->At( i ) ),
+                    .expiryTs = legacy_expiryTs->IsNull( i ) ? std::nullopt : std::optional<Time::DateTime>( Time::DateTime( Time::Microseconds( legacy_expiryTs->Nested()->As<clickhouse::ColumnDateTime64>()->At( i ) ) ) )
+                } );
                 results.push_back( std::move( obj ) );
             }
         } );
@@ -125,6 +152,9 @@ void CHEntitySource_Book::insert( const std::vector<ARQ::RD::Record<ARQ::RD::Boo
         auto col_isInternal = std::make_shared<clickhouse::ColumnUInt8>();
         auto col_openedTs = std::make_shared<ColumnDateTime64>( 6 );
         auto col_openedTs_nulls = std::make_shared<clickhouse::ColumnUInt8>();
+        auto col_trader = std::make_shared<clickhouse::ColumnString>();
+        auto col_currency = std::make_shared<clickhouse::ColumnString>();
+        auto col_maxTrades = std::make_shared<clickhouse::ColumnUInt32>();
         auto col_isActive = std::make_shared<clickhouse::ColumnUInt8>();
 		auto col_lastUpdatedTs = std::make_shared<clickhouse::ColumnDateTime64>( 6 );
         auto col_lastUpdatedBy = std::make_shared<clickhouse::ColumnString>();
@@ -138,6 +168,9 @@ void CHEntitySource_Book::insert( const std::vector<ARQ::RD::Record<ARQ::RD::Boo
         col_isInternal->Reserve( data.size() );
         col_openedTs->Reserve( data.size() );
         col_openedTs_nulls->Reserve( data.size() );
+        col_trader->Reserve( data.size() );
+        col_currency->Reserve( data.size() );
+        col_maxTrades->Reserve( data.size() );
 		col_isActive->Reserve( data.size() );
 		col_lastUpdatedTs->Reserve( data.size() );
 		col_lastUpdatedBy->Reserve( data.size() );
@@ -153,6 +186,9 @@ void CHEntitySource_Book::insert( const std::vector<ARQ::RD::Record<ARQ::RD::Boo
             col_isInternal->Append( obj.data.isInternal );
             col_openedTs->Append(       obj.data.openedTs ? *obj.data.openedTs.microsecondsSinceEpoch() : Time::DateTime{} );
             col_openedTs_nulls->Append( obj.data.openedTs ? 0 : 1 );
+            col_trader->Append( obj.data.trader );
+            col_currency->Append( obj.data.currency );
+            col_maxTrades->Append( obj.data.maxTrades );
             col_isActive->Append( obj.header.isActive );
 			col_lastUpdatedTs->Append( obj.header.lastUpdatedTs.microsecondsSinceEpoch() );
             col_lastUpdatedBy->Append( obj.header.lastUpdatedBy );
@@ -166,6 +202,9 @@ void CHEntitySource_Book::insert( const std::vector<ARQ::RD::Record<ARQ::RD::Boo
         block.AppendColumn( "Limit", col_limit );
         block.AppendColumn( "IsInternal", col_isInternal );
         block.AppendColumn( "OpenedTs", std::make_shared<clickhouse::ColumnNullable>( col_openedTs, col_openedTs_nulls ) );
+        block.AppendColumn( "Trader", col_trader );
+        block.AppendColumn( "Currency", col_currency );
+        block.AppendColumn( "MaxTrades", col_maxTrades );
         block.AppendColumn( "_IsActive", col_isActive );
         block.AppendColumn( "_LastUpdatedBy", col_lastUpdatedBy );
 		block.AppendColumn( "_LastUpdatedTs", col_lastUpdatedTs );
@@ -194,12 +233,12 @@ std::vector<ARQ::RD::Record<ARQ::RD::Region>> CHEntitySource_Region::fetch() con
     static constexpr auto SELECT_STMT = R"(
 		SELECT
             UUID,
-            argMax(Code, _LastUpdatedTs) AS max_Code,
-            argMax(Priority, _LastUpdatedTs) AS max_Priority,
-            argMax(_IsActive, _LastUpdatedTs) AS max_IsActive,
+            argMax(tuple(Code), _LastUpdatedTs).1 AS max_Code,
+            argMax(tuple(Priority), _LastUpdatedTs).1 AS max_Priority,
+            argMax(tuple(_IsActive), _LastUpdatedTs).1 AS max_IsActive,
             max(_LastUpdatedTs) AS max_LastUpdatedTs,
-            argMax(_LastUpdatedBy, _LastUpdatedTs) AS max_LastUpdatedBy,
-            argMax(_Version, _LastUpdatedTs) AS max_Version
+            argMax(tuple(_LastUpdatedBy), _LastUpdatedTs).1 AS max_LastUpdatedBy,
+            argMax(tuple(_Version), _LastUpdatedTs).1 AS max_Version
 		FROM RefData.Regions
         GROUP BY UUID
 		HAVING max_IsActive = 1;
@@ -300,3 +339,8 @@ void CHEntitySource_Region::insert( const std::vector<ARQ::RD::Record<ARQ::RD::R
 }
 
 }
+#if defined( _MSC_VER )
+#pragma warning( pop )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic pop
+#endif

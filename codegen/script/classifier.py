@@ -35,7 +35,7 @@ class Change:
 # Type alias changes that keep the wire type and only widen the range a reader accepts.
 WIDENINGS = {('uint8', 'uint32')}
 
-COSMETIC_FIELD_KEYS = ('comment', 'index_type', 'format', 'ui_read_only', 'cpp_default')
+COSMETIC_FIELD_KEYS = ('comment', 'note', 'index_type', 'format', 'ui_read_only', 'cpp_default')
 TYPE_KEYS = ('type', 'cpp_type', 'sql_type')
 
 
@@ -75,8 +75,9 @@ def _message_changes(base: Dict[str, Any], resolved: Dict[str, Any]) -> List[Cha
     elif physical != base_physical:
         changes.append(Change(ChangeClass.COSMETIC, 'records new physical names'))
 
-    if base.get('comment') != resolved.get('comment'):
-        changes.append(Change(ChangeClass.COSMETIC, 'comment changed'))
+    cosmetic = [key for key in ('comment', 'note') if base.get(key) != resolved.get(key)]
+    if cosmetic:
+        changes.append(Change(ChangeClass.COSMETIC, f"{' and '.join(cosmetic)} changed"))
 
     return changes
 

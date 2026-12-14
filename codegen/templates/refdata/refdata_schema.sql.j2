@@ -13,9 +13,10 @@ CREATE TABLE IF NOT EXISTS {{ entity.physical.table }}
 (
     `UUID` UUID COMMENT 'The immutable, globally unique system identifier (Machine Key)',
     {# Loop through the members to create columns #}
-    {% for member in entity.members %}
-    {% set CHType = "Nullable(" + types[member.type].clickhouse + ")" if member.optional else types[member.type].clickhouse %}
-    `{{ member.column }}` {{ CHType }} {% if member.comment %}COMMENT '{{ member.comment | e }}'{% endif %},
+    {# Legacy columns are only read, so rows written since they became legacy leave them NULL. #}
+    {% for member in entity.members + entity.legacy_members %}
+    {% set CHType = "Nullable(" + types[member.type].clickhouse + ")" if member.optional or member.status == 'legacy' else types[member.type].clickhouse %}
+    `{{ member.column }}` {{ CHType }}{{ ' DEFAULT ' + member.sql_default_value if member.default is defined and member.status != 'legacy' }} {% if member.comment %}COMMENT '{{ member.comment | e }}'{% endif %},
     {% endfor %}
     `_IsActive` UInt8 COMMENT 'Boolean flag (1=Active, 0=Inactive)',
     `_LastUpdatedTs` DateTime64(6) DEFAULT now64(6) COMMENT 'Timestamp of the last update to this record',

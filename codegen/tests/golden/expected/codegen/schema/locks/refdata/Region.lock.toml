@@ -3,7 +3,7 @@ kind = "refdata"
 name = "Region"
 id = 1
 revision = 1
-status = "active"
+status = "deprecated"
 name_plural = "Regions"
 
 [physical]

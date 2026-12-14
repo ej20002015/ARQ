@@ -18,6 +18,7 @@ import re
 from typing import List, Dict, Optional, Tuple, Any
 import json
 import hashlib
+import math
 import time
 
 from classifier import ChangeClass, classify
@@ -69,12 +70,39 @@ def validate_ids(items: List[Tuple[str, Any]], owner: str, what: str) -> None:
         seen[item_id] = item_name
 
 
-def reject_unimplemented_attributes(data: Dict[str, Any], label: str) -> None:
-    # Locks and the classifier already model these, but nothing renders them yet
-    # (docs/design/schema-evolution.md section 11, step 5).
-    for attribute in ('status', 'default', 'note'):
-        if attribute in data:
-            raise CodeGenerationError(f"{label} sets '{attribute}', which isn't supported yet")
+STATUSES = ('active', 'deprecated', 'legacy', 'retired')
+# A legacy entity needs a successor lineage (docs/design/schema-evolution.md section 6.4), and a
+# legacy header field an upcast path for headers; neither exists yet.
+ENTITY_STATUSES = ('active', 'deprecated', 'retired')
+HEADER_MEMBER_STATUSES = ('active', 'deprecated', 'retired')
+
+
+def validate_status(data: Dict[str, Any], label: str, allowed: Tuple[str, ...]) -> None:
+    status = data.get('status', 'active')
+    if status not in STATUSES:
+        raise CodeGenerationError(f"{label} has unknown status '{status}'; expected one of {list(STATUSES)}")
+    if status not in allowed:
+        raise CodeGenerationError(f"{label} can't have status '{status}'")
+
+
+def validate_default(member: Dict[str, Any], label: str) -> None:
+    if 'default' not in member:
+        return
+    value, type_name = member['default'], member.get('type')
+    if member.get('optional'):
+        raise CodeGenerationError(f"{label} is optional, so it can't have a default")
+    if type_name == 'string':
+        valid = isinstance(value, str)
+    elif type_name == 'bool':
+        valid = isinstance(value, bool)
+    elif type_name == 'double':
+        valid = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    elif type_name and type_name.startswith(('int', 'uint')):
+        valid = type(value) is int and (value >= 0 or type_name.startswith('int'))
+    else:
+        raise CodeGenerationError(f"{label} has type '{type_name}', which doesn't support defaults")
+    if not valid:
+        raise CodeGenerationError(f"{label} has default {value!r}, which isn't a valid {type_name}")
 
 
 def default_format(type_alias: str) -> Optional[str]:
@@ -103,7 +131,8 @@ class Message:
     tell an attribute that was never set from one set to a default.
     """
 
-    def __init__(self, data: Dict[str, Any], source_file: str, types: Dict[str, Any]):
+    def __init__(self, data: Dict[str, Any], source_file: str, types: Dict[str, Any],
+                 statuses: Tuple[str, ...] = ('active',), member_statuses: Tuple[str, ...] = STATUSES):
         self.data = data
         self.source_file = source_file
         self.name = data.get('name', '')
@@ -112,7 +141,8 @@ class Message:
             raise CodeGenerationError(f"Message in {source_file} is missing a name")
 
         self.label = f"'{self.name}' in {source_file}"
-        reject_unimplemented_attributes(data, self.label)
+        self.member_statuses = member_statuses
+        validate_status(data, self.label, statuses)
 
         validate_ids(
             [(member.get('name'), member.get('id')) for member in self.members],
@@ -132,7 +162,8 @@ class Message:
         return self.data.setdefault('members', [])
 
     def _resolve_member(self, member: Dict[str, Any], types: Dict[str, Any]) -> None:
-        reject_unimplemented_attributes(member, f"{self.label} member '{member.get('name')}'")
+        label = f"{self.label} member '{member.get('name')}'"
+        validate_status(member, label, self.member_statuses)
         type_name = member.get('type')
         type_info = types.get(type_name)
         if type_info is None:
@@ -151,6 +182,7 @@ class Message:
 
         member.setdefault('ui_read_only', False)
         member.setdefault('optional', False)
+        validate_default(member, label)
 
         cpp_type = type_info.get('cpp')
         member['cpp_storage_type'] = cpp_type if not member['optional'] else f"std::optional<{cpp_type}>"
@@ -290,17 +322,49 @@ class MktDataProfile(Profile):
 PROFILES: List[Profile] = [RefDataProfile(), MktDataProfile()]
 
 
+def cpp_literal(field: Dict[str, Any]) -> str:
+    value = field['default']
+    if isinstance(value, bool):
+        literal = 'true' if value else 'false'
+    elif isinstance(value, str):
+        literal = json.dumps(value)
+    else:
+        literal = repr(value)
+    return f"{field['cpp_type']}( {literal} )"
+
+
+def sql_literal(field: Dict[str, Any]) -> str:
+    value = field['default']
+    if isinstance(value, bool):
+        return '1' if value else '0'
+    if isinstance(value, str):
+        return "'" + value.replace('\\', '\\\\').replace("'", "\\'") + "'"
+    return repr(value)
+
+
 def template_member(field: Dict[str, Any]) -> Dict[str, Any]:
     member = dict(field)
     if 'cpp_type' in field:
         cpp_type = field['cpp_type']
         member['cpp_storage_type'] = f"std::optional<{cpp_type}>" if field['optional'] else cpp_type
+    if 'default' in field:
+        member['cpp_default_value'] = cpp_literal(field)
+        member['sql_default_value'] = sql_literal(field)
     return member
 
 
 def template_message(lock: Dict[str, Any]) -> Dict[str, Any]:
+    """`members` are the canonical fields (active and deprecated). Legacy fields are only read,
+    into the generated legacy struct, and retired ones only reserve their id and name."""
     message = {key: value for key, value in lock.items() if key != 'fields'}
-    message['members'] = [template_member(field) for field in lock['fields']]
+    members = [template_member(field) for field in lock['fields']]
+    message['members'] = [m for m in members if m['status'] in ('active', 'deprecated')]
+    message['legacy_members'] = [m for m in members if m['status'] == 'legacy']
+    message['retired_members'] = [m for m in members if m['status'] == 'retired']
+    message['has_deprecated'] = lock['status'] == 'deprecated' or any(
+        m['status'] == 'deprecated' for m in members)
+    if message['legacy_members']:
+        message['legacy_struct'] = f"{lock['name']}LegacyFieldsR{lock['revision']}"
     return message
 
 
@@ -454,11 +518,12 @@ class CodeGenerator:
                 if header_data is None:
                     raise CodeGenerationError("[record_header] is missing")
                 header_data['name'] = profile.header_name
-                header = Message(header_data, filepath.name, types)
+                header = Message(header_data, filepath.name, types,
+                                 member_statuses=HEADER_MEMBER_STATUSES)
 
                 entities = []
                 for data in file_data.get('entities', []):
-                    entity = Message(data, filepath.name, types)
+                    entity = Message(data, filepath.name, types, statuses=ENTITY_STATUSES)
                     profile.validate(entity)
                     entities.append(entity)
             except CodeGenerationError as e:
@@ -480,6 +545,7 @@ class CodeGenerator:
         self.jinja_env.filters['pascal_case'] = self._pascal_case_filter
         self.jinja_env.filters['camel_case'] = self._camel_case_filter
         self.jinja_env.filters['snake_case'] = self._snake_case_filter
+        self.jinja_env.filters['cpp_string'] = json.dumps
 
     def _capitalise_first_filter(self, text: str) -> str:
         """Jinja2 filter to capitalize the first letter of a string."""
@@ -586,10 +652,16 @@ class CodeGenerator:
         kind_locks = self.locks_by_kind[kind]
         profile = self.profiles[kind]
         wrappers = [lock for name, lock in kind_locks.wrappers.items() if name != profile.header_name]
+        header = template_message(kind_locks.wrappers[profile.header_name])
+        entities = [template_entity(lock, wrappers) for lock in kind_locks.entities.values()
+                    if lock['status'] != 'retired']
         return {
             'types': self.types_data.get('types', {}),
-            'header': template_message(kind_locks.wrappers[profile.header_name]),
-            'entities': [template_entity(lock, wrappers) for lock in kind_locks.entities.values()],
+            'header': header,
+            'entities': entities,
+            'retired_entities': [lock for lock in kind_locks.entities.values() if lock['status'] == 'retired'],
+            'has_deprecated': header['has_deprecated'] or any(e['has_deprecated'] for e in entities),
+            'has_legacy': any(e['legacy_members'] for e in entities),
         }
 
     def generate_for_kind(self, kind: str) -> None:

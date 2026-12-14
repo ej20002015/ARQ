@@ -57,3 +57,46 @@ optional = true
 column = "Size"
 format = "Integer"
 ui_read_only = false
+
+[[fields]]
+id = 4
+name = "spread"
+status = "deprecated"
+type = "double"
+proto_type = "double"
+is_message_type = false
+cpp_type = "double"
+sql_type = "Float64"
+optional = true
+column = "Spread"
+format = "Decimal"
+ui_read_only = false
+
+[[fields]]
+id = 5
+name = "isFirm"
+status = "active"
+type = "bool"
+proto_type = "bool"
+is_message_type = false
+cpp_type = "bool"
+sql_type = "UInt8"
+optional = false
+default = true
+column = "IsFirm"
+format = "Boolean"
+ui_read_only = false
+
+[[fields]]
+id = 6
+name = "lotSize"
+status = "legacy"
+type = "uint8"
+proto_type = "uint32"
+is_message_type = false
+cpp_type = "uint8_t"
+sql_type = "UInt8"
+optional = false
+column = "LotSize"
+format = "Integer"
+ui_read_only = false

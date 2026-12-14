@@ -19,6 +19,7 @@ namespace Meta
 struct EntityMetadata
 {
 	std::string_view        name;
+	uint32_t                revision;
 	std::vector<MemberInfo> membersInfo;
 };
 

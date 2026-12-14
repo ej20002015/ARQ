@@ -49,14 +49,14 @@ std::vector<ARQ::RD::Record<ARQ::RD::Currency>> CHEntitySource_Currency::fetch()
     static constexpr auto SELECT_STMT = R"(
 		SELECT
             UUID,
-            argMax(CcyID, _LastUpdatedTs) AS max_CcyID,
-            argMax(Name, _LastUpdatedTs) AS max_Name,
-            argMax(DecimalPlaces, _LastUpdatedTs) AS max_DecimalPlaces,
-            argMax(SettlementDays, _LastUpdatedTs) AS max_SettlementDays,
-            argMax(_IsActive, _LastUpdatedTs) AS max_IsActive,
+            argMax(tuple(CcyID), _LastUpdatedTs).1 AS max_CcyID,
+            argMax(tuple(Name), _LastUpdatedTs).1 AS max_Name,
+            argMax(tuple(DecimalPlaces), _LastUpdatedTs).1 AS max_DecimalPlaces,
+            argMax(tuple(SettlementDays), _LastUpdatedTs).1 AS max_SettlementDays,
+            argMax(tuple(_IsActive), _LastUpdatedTs).1 AS max_IsActive,
             max(_LastUpdatedTs) AS max_LastUpdatedTs,
-            argMax(_LastUpdatedBy, _LastUpdatedTs) AS max_LastUpdatedBy,
-            argMax(_Version, _LastUpdatedTs) AS max_Version
+            argMax(tuple(_LastUpdatedBy), _LastUpdatedTs).1 AS max_LastUpdatedBy,
+            argMax(tuple(_Version), _LastUpdatedTs).1 AS max_Version
 		FROM RefData.Currencies
         GROUP BY UUID
 		HAVING max_IsActive = 1;
@@ -181,14 +181,14 @@ std::vector<ARQ::RD::Record<ARQ::RD::User>> CHEntitySource_User::fetch() const
     static constexpr auto SELECT_STMT = R"(
 		SELECT
             UUID,
-            argMax(UserID, _LastUpdatedTs) AS max_UserID,
-            argMax(FullName, _LastUpdatedTs) AS max_FullName,
-            argMax(Email, _LastUpdatedTs) AS max_Email,
-            argMax(TradingDesk, _LastUpdatedTs) AS max_TradingDesk,
-            argMax(_IsActive, _LastUpdatedTs) AS max_IsActive,
+            argMax(tuple(UserID), _LastUpdatedTs).1 AS max_UserID,
+            argMax(tuple(FullName), _LastUpdatedTs).1 AS max_FullName,
+            argMax(tuple(Email), _LastUpdatedTs).1 AS max_Email,
+            argMax(tuple(TradingDesk), _LastUpdatedTs).1 AS max_TradingDesk,
+            argMax(tuple(_IsActive), _LastUpdatedTs).1 AS max_IsActive,
             max(_LastUpdatedTs) AS max_LastUpdatedTs,
-            argMax(_LastUpdatedBy, _LastUpdatedTs) AS max_LastUpdatedBy,
-            argMax(_Version, _LastUpdatedTs) AS max_Version
+            argMax(tuple(_LastUpdatedBy), _LastUpdatedTs).1 AS max_LastUpdatedBy,
+            argMax(tuple(_Version), _LastUpdatedTs).1 AS max_Version
 		FROM RefData.Users
         GROUP BY UUID
 		HAVING max_IsActive = 1;

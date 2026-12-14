@@ -1,0 +1,8 @@
+{#
+  `column` taken from the latest row by `order`. argMax skips NULL values, so an optional or legacy
+  column that was cleared would come back with an older row's value; a tuple holding NULL isn't NULL,
+  so wrapping the column makes the latest row win regardless.
+#}
+{% macro latest(column, order) -%}
+argMax(tuple({{ column }}), {{ order }}).1
+{%- endmacro %}

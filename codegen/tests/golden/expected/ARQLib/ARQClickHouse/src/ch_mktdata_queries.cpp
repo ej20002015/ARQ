@@ -9,6 +9,16 @@
 
 #include <clickhouse/client.h>
 
+#include <ARQMarket/mktdata_upcasters.h>
+
+#if defined( _MSC_VER )
+#pragma warning( push )
+#pragma warning( disable : 4996 )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+
 using namespace ARQ::MD;
 
 namespace ARQ::CH::MD
@@ -26,13 +36,16 @@ std::vector<Record<Quote>> select( CHConn& conn, const std::string_view mktName,
     static constexpr auto SELECT_STMT = R"(
 		SELECT
             ID,
-            argMax(Ask, (AsofTs, _LastUpdatedTs)) AS max_Ask,
-            argMax(Bid, (AsofTs, _LastUpdatedTs)) AS max_Bid,
-            argMax(Size, (AsofTs, _LastUpdatedTs)) AS max_Size,
-            argMax(AsofTs, (AsofTs, _LastUpdatedTs)) AS max_AsofTs,
-            argMax(_IsActive, (AsofTs, _LastUpdatedTs)) AS max_IsActive,
-            argMax(_LastUpdatedTs, (AsofTs, _LastUpdatedTs)) AS max_LastUpdatedTs,
-            argMax(_LastUpdatedBy, (AsofTs, _LastUpdatedTs)) AS max_LastUpdatedBy
+            argMax(tuple(Ask), (AsofTs, _LastUpdatedTs)).1 AS max_Ask,
+            argMax(tuple(Bid), (AsofTs, _LastUpdatedTs)).1 AS max_Bid,
+            argMax(tuple(Size), (AsofTs, _LastUpdatedTs)).1 AS max_Size,
+            argMax(tuple(Spread), (AsofTs, _LastUpdatedTs)).1 AS max_Spread,
+            argMax(tuple(IsFirm), (AsofTs, _LastUpdatedTs)).1 AS max_IsFirm,
+            argMax(tuple(AsofTs), (AsofTs, _LastUpdatedTs)).1 AS max_AsofTs,
+            argMax(tuple(_IsActive), (AsofTs, _LastUpdatedTs)).1 AS max_IsActive,
+            argMax(tuple(_LastUpdatedTs), (AsofTs, _LastUpdatedTs)).1 AS max_LastUpdatedTs,
+            argMax(tuple(_LastUpdatedBy), (AsofTs, _LastUpdatedTs)).1 AS max_LastUpdatedBy,
+            argMax(tuple(LotSize), (AsofTs, _LastUpdatedTs)).1 AS legacy_LotSize
 		FROM MktData.Quotes
         WHERE MarketName = '{0}' {1}
         GROUP BY ID
@@ -54,10 +67,13 @@ std::vector<Record<Quote>> select( CHConn& conn, const std::string_view mktName,
             auto col_ask = block[1]->As<clickhouse::ColumnFloat64>();
             auto col_bid = block[2]->As<clickhouse::ColumnFloat64>();
             auto col_size = block[3]->As<clickhouse::ColumnNullable>();
-            auto col_asofTs = block[4]->As<clickhouse::ColumnDateTime64>();
-            auto col_isActive = block[5]->As<clickhouse::ColumnUInt8>();
-            auto col_lastUpdatedTs = block[6]->As<clickhouse::ColumnDateTime64>();
-            auto col_lastUpdatedBy = block[7]->As<clickhouse::ColumnString>();
+            auto col_spread = block[4]->As<clickhouse::ColumnNullable>();
+            auto col_isFirm = block[5]->As<clickhouse::ColumnUInt8>();
+            auto col_asofTs = block[6]->As<clickhouse::ColumnDateTime64>();
+            auto col_isActive = block[7]->As<clickhouse::ColumnUInt8>();
+            auto col_lastUpdatedTs = block[8]->As<clickhouse::ColumnDateTime64>();
+            auto col_lastUpdatedBy = block[9]->As<clickhouse::ColumnString>();
+            auto legacy_lotSize = block[10]->As<clickhouse::ColumnNullable>();
 
             results.reserve( results.size() + block.GetRowCount() );
             for( size_t i = 0; i < block.GetRowCount(); ++i )
@@ -67,10 +83,15 @@ std::vector<Record<Quote>> select( CHConn& conn, const std::string_view mktName,
                 obj.data.ask = col_ask->At( i );
                 obj.data.bid = col_bid->At( i );
                 obj.data.size = col_size->IsNull( i ) ? std::nullopt : std::optional<uint32_t>( col_size->Nested()->As<clickhouse::ColumnUInt32>()->At( i ) );
+                obj.data.spread = col_spread->IsNull( i ) ? std::nullopt : std::optional<double>( col_spread->Nested()->As<clickhouse::ColumnFloat64>()->At( i ) );
+                obj.data.isFirm = col_isFirm->At( i );
                 obj.header.asofTs = Time::DateTime( Time::Microseconds( col_asofTs->At( i ) ) );
                 obj.header.isActive = col_isActive->At( i );
                 obj.header.lastUpdatedTs = Time::DateTime( Time::Microseconds( col_lastUpdatedTs->At( i ) ) );
                 obj.header.lastUpdatedBy = col_lastUpdatedBy->At( i );
+                ARQ::MD::Upcasters::upcast( obj.data, ARQ::MD::Legacy::QuoteLegacyFieldsR1{
+                    .lotSize = legacy_lotSize->IsNull( i ) ? std::nullopt : std::optional<uint8_t>( legacy_lotSize->Nested()->As<clickhouse::ColumnUInt8>()->At( i ) )
+                } );
                 results.push_back( std::move( obj ) );
             }
         } );
@@ -98,6 +119,9 @@ void insert( CHConn& conn, const std::string_view mktName, const std::vector<Rec
         auto col_bid = std::make_shared<clickhouse::ColumnFloat64>();
         auto col_size = std::make_shared<clickhouse::ColumnUInt32>();
         auto col_size_nulls = std::make_shared<clickhouse::ColumnUInt8>();
+        auto col_spread = std::make_shared<clickhouse::ColumnFloat64>();
+        auto col_spread_nulls = std::make_shared<clickhouse::ColumnUInt8>();
+        auto col_isFirm = std::make_shared<clickhouse::ColumnUInt8>();
         auto col_asofTs = std::make_shared<clickhouse::ColumnDateTime64>( 6 );
         auto col_isActive = std::make_shared<clickhouse::ColumnUInt8>();
 		auto col_lastUpdatedTs = std::make_shared<clickhouse::ColumnDateTime64>( 6 );
@@ -109,6 +133,9 @@ void insert( CHConn& conn, const std::string_view mktName, const std::vector<Rec
         col_bid->Reserve( data.size() );
         col_size->Reserve( data.size() );
         col_size_nulls->Reserve( data.size() );
+        col_spread->Reserve( data.size() );
+        col_spread_nulls->Reserve( data.size() );
+        col_isFirm->Reserve( data.size() );
         col_asofTs->Reserve( data.size() );
 		col_isActive->Reserve( data.size() );
 		col_lastUpdatedTs->Reserve( data.size() );
@@ -122,6 +149,9 @@ void insert( CHConn& conn, const std::string_view mktName, const std::vector<Rec
             col_bid->Append( obj.data.bid );
             col_size->Append(       obj.data.size ? *obj.data.size : uint32_t{} );
             col_size_nulls->Append( obj.data.size ? 0 : 1 );
+            col_spread->Append(       obj.data.spread ? *obj.data.spread : double{} );
+            col_spread_nulls->Append( obj.data.spread ? 0 : 1 );
+            col_isFirm->Append( obj.data.isFirm );
             col_asofTs->Append( obj.header.asofTs.microsecondsSinceEpoch() );
             col_isActive->Append( obj.header.isActive );
 			col_lastUpdatedTs->Append( obj.header.lastUpdatedTs.microsecondsSinceEpoch() );
@@ -134,6 +164,8 @@ void insert( CHConn& conn, const std::string_view mktName, const std::vector<Rec
         block.AppendColumn( "Ask", col_ask );
         block.AppendColumn( "Bid", col_bid );
         block.AppendColumn( "Size", std::make_shared<clickhouse::ColumnNullable>( col_size, col_size_nulls ) );
+        block.AppendColumn( "Spread", std::make_shared<clickhouse::ColumnNullable>( col_spread, col_spread_nulls ) );
+        block.AppendColumn( "IsFirm", col_isFirm );
         block.AppendColumn( "AsofTs", col_asofTs );
         block.AppendColumn( "_IsActive", col_isActive );
         block.AppendColumn( "_LastUpdatedBy", col_lastUpdatedBy );
@@ -161,14 +193,14 @@ std::vector<Record<Fixing>> select( CHConn& conn, const std::string_view mktName
     static constexpr auto SELECT_STMT = R"(
 		SELECT
             ID,
-            argMax(Value, (AsofTs, _LastUpdatedTs)) AS max_Value,
-            argMax(Source, (AsofTs, _LastUpdatedTs)) AS max_Source,
-            argMax(FixingTs, (AsofTs, _LastUpdatedTs)) AS max_FixingTs,
-            argMax(Count, (AsofTs, _LastUpdatedTs)) AS max_Count,
-            argMax(AsofTs, (AsofTs, _LastUpdatedTs)) AS max_AsofTs,
-            argMax(_IsActive, (AsofTs, _LastUpdatedTs)) AS max_IsActive,
-            argMax(_LastUpdatedTs, (AsofTs, _LastUpdatedTs)) AS max_LastUpdatedTs,
-            argMax(_LastUpdatedBy, (AsofTs, _LastUpdatedTs)) AS max_LastUpdatedBy
+            argMax(tuple(Value), (AsofTs, _LastUpdatedTs)).1 AS max_Value,
+            argMax(tuple(Source), (AsofTs, _LastUpdatedTs)).1 AS max_Source,
+            argMax(tuple(FixingTs), (AsofTs, _LastUpdatedTs)).1 AS max_FixingTs,
+            argMax(tuple(Count), (AsofTs, _LastUpdatedTs)).1 AS max_Count,
+            argMax(tuple(AsofTs), (AsofTs, _LastUpdatedTs)).1 AS max_AsofTs,
+            argMax(tuple(_IsActive), (AsofTs, _LastUpdatedTs)).1 AS max_IsActive,
+            argMax(tuple(_LastUpdatedTs), (AsofTs, _LastUpdatedTs)).1 AS max_LastUpdatedTs,
+            argMax(tuple(_LastUpdatedBy), (AsofTs, _LastUpdatedTs)).1 AS max_LastUpdatedBy
 		FROM MktData.Fixings
         WHERE MarketName = '{0}' {1}
         GROUP BY ID
@@ -292,3 +324,8 @@ void insert( CHConn& conn, const std::string_view mktName, const std::vector<Rec
 }
 
 }
+#if defined( _MSC_VER )
+#pragma warning( pop )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic pop
+#endif

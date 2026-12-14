@@ -4,6 +4,15 @@
 #include <ARQProtobuf/rd_entity_proto_converters.h>
 
 #include <ARQProtobuf/field_presence.h>
+#include <ARQCore/refdata_upcasters.h>
+
+#if defined( _MSC_VER )
+#pragma warning( push )
+#pragma warning( disable : 4996 )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
 
 namespace ARQ::Proto::RD
 {
@@ -19,6 +28,9 @@ void toProto( const ARQ::RD::Book& arqEntity, Book* const protoEntity )
     protoEntity->set_is_internal( arqEntity.isInternal );
     if( arqEntity.openedTs )
         protoEntity->set_opened_ts( arqEntity.openedTs->microsecondsSinceEpoch() );
+    protoEntity->set_trader( arqEntity.trader );
+    protoEntity->set_currency( arqEntity.currency );
+    protoEntity->set_max_trades( arqEntity.maxTrades );
 }
 
 void toProto( ARQ::RD::Book&& arqEntity, Book* const protoEntity )
@@ -30,6 +42,9 @@ void toProto( ARQ::RD::Book&& arqEntity, Book* const protoEntity )
     protoEntity->set_is_internal( arqEntity.isInternal );
     if( arqEntity.openedTs )
         protoEntity->set_opened_ts( arqEntity.openedTs->microsecondsSinceEpoch() );
+    protoEntity->set_trader( std::move( arqEntity.trader ) );
+    protoEntity->set_currency( std::move( arqEntity.currency ) );
+    protoEntity->set_max_trades( arqEntity.maxTrades );
 }
 
 ARQ::RD::Book fromProto( const Book& protoEntity )
@@ -37,13 +52,22 @@ ARQ::RD::Book fromProto( const Book& protoEntity )
     requireField( protoEntity.has_book_id(), "Book", "book_id" );
     requireField( protoEntity.has_limit(), "Book", "limit" );
     requireField( protoEntity.has_is_internal(), "Book", "is_internal" );
-    return {
+    requireField( protoEntity.has_trader(), "Book", "trader" );
+    ARQ::RD::Book arqEntity{
         .desk       = protoEntity.has_desk() ? std::optional<std::string>( protoEntity.desk() ) : std::nullopt,
         .bookID     = protoEntity.book_id(),
         .limit      = protoEntity.limit(),
         .isInternal = protoEntity.is_internal(),
-        .openedTs   = protoEntity.has_opened_ts() ? std::optional<Time::DateTime>( Time::DateTime( Time::Microseconds( protoEntity.opened_ts() ) ) ) : std::nullopt
+        .openedTs   = protoEntity.has_opened_ts() ? std::optional<Time::DateTime>( Time::DateTime( Time::Microseconds( protoEntity.opened_ts() ) ) ) : std::nullopt,
+        .trader     = protoEntity.trader(),
+        .currency   = protoEntity.has_currency() ? protoEntity.currency() : std::string( "USD" ),
+        .maxTrades  = protoEntity.has_max_trades() ? protoEntity.max_trades() : uint32_t( 100 )
     };
+    ARQ::RD::Upcasters::upcast( arqEntity, ARQ::RD::Legacy::BookLegacyFieldsR1{
+        .owner    = protoEntity.has_owner() ? std::optional<std::string>( protoEntity.owner() ) : std::nullopt,
+        .expiryTs = protoEntity.has_expiry_ts() ? std::optional<Time::DateTime>( Time::DateTime( Time::Microseconds( protoEntity.expiry_ts() ) ) ) : std::nullopt
+    } );
+    return arqEntity;
 }
 
 ARQ::RD::Book fromProto( Book&& protoEntity )
@@ -51,13 +75,22 @@ ARQ::RD::Book fromProto( Book&& protoEntity )
     requireField( protoEntity.has_book_id(), "Book", "book_id" );
     requireField( protoEntity.has_limit(), "Book", "limit" );
     requireField( protoEntity.has_is_internal(), "Book", "is_internal" );
-    return {
+    requireField( protoEntity.has_trader(), "Book", "trader" );
+    ARQ::RD::Book arqEntity{
         .desk       = protoEntity.has_desk() ? std::optional<std::string>( std::move( *protoEntity.mutable_desk() ) ) : std::nullopt,
         .bookID     = std::move( *protoEntity.mutable_book_id() ),
         .limit      = protoEntity.limit(),
         .isInternal = protoEntity.is_internal(),
-        .openedTs   = protoEntity.has_opened_ts() ? std::optional<Time::DateTime>( Time::DateTime( Time::Microseconds( protoEntity.opened_ts() ) ) ) : std::nullopt
+        .openedTs   = protoEntity.has_opened_ts() ? std::optional<Time::DateTime>( Time::DateTime( Time::Microseconds( protoEntity.opened_ts() ) ) ) : std::nullopt,
+        .trader     = std::move( *protoEntity.mutable_trader() ),
+        .currency   = protoEntity.has_currency() ? std::move( *protoEntity.mutable_currency() ) : std::string( "USD" ),
+        .maxTrades  = protoEntity.has_max_trades() ? protoEntity.max_trades() : uint32_t( 100 )
     };
+    ARQ::RD::Upcasters::upcast( arqEntity, ARQ::RD::Legacy::BookLegacyFieldsR1{
+        .owner    = protoEntity.has_owner() ? std::optional<std::string>( std::move( *protoEntity.mutable_owner() ) ) : std::nullopt,
+        .expiryTs = protoEntity.has_expiry_ts() ? std::optional<Time::DateTime>( Time::DateTime( Time::Microseconds( protoEntity.expiry_ts() ) ) ) : std::nullopt
+    } );
+    return arqEntity;
 }
 
 // --- Converters for Region ---
@@ -95,3 +128,8 @@ ARQ::RD::Region fromProto( Region&& protoEntity )
 }
 
 }
+#if defined( _MSC_VER )
+#pragma warning( pop )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic pop
+#endif

@@ -7,6 +7,14 @@
 #include <ARQCore/refdata_entities.h>
 %}
 
+%begin %{
+#if defined( _MSC_VER )
+#pragma warning( disable : 4996 )
+#elif defined( __GNUC__ )
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+%}
+
 %include <stdint.i>
 %include <std_string.i>
 
@@ -84,6 +92,7 @@ struct Record
 
 // -------------------- Book RefData entity --------------------
 
+%feature("cs:attributes") Book::trader "[global::System.Obsolete]"
 /// A trading book.
 struct Book
 {
@@ -94,6 +103,10 @@ struct Book
     double limit;
     bool isInternal;
     std::optional<Time::DateTime> openedTs;
+    /// Use desk instead.
+    std::string trader;
+    std::string currency;
+    uint32_t maxTrades;
 };
 
 // Auto-instantiate the SWIG wrappers for this entity
@@ -102,6 +115,7 @@ struct Book
 
 // -------------------- Region RefData entity --------------------
 
+%typemap(csattributes) Region "[global::System.Obsolete]"
 /// Represents Region reference data.
 struct Region
 {
