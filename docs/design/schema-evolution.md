@@ -276,10 +276,13 @@ Tooling for this (converter scaffolding, dual-topic readers) is **deferred** unt
 infra/clickhouse/migrations/
   000_baseline.sql                 # hand-written: CREATE DATABASE IF NOT EXISTS RefData, MktData, ARQ_Meta;
                                    #               ARQ_Meta.SchemaMigrations table
-  refdata/Currency/r0001__pre.sql  # CREATE TABLE (the old fresh-install DDL goes away)
-  refdata/Currency/r0002__pre.sql
-  mktdata/EQPrice/r0003__post.sql
+  refdata/Currencies/r0001__pre.sql  # CREATE TABLE (the old fresh-install DDL goes away)
+  refdata/Currencies/r0002__pre.sql
+  mktdata/EQPrices/r0003__post.sql
+  mktdata/_header/r0002__pre.sql     # record header changes: always a hand-written stub
 ```
+
+- Each entity's directory is named after its table, not the entity: the table is pinned in the lock, so renaming an entity never moves a merged file. The `rNNNN` is the entity's lock revision.
 
 - The fresh-install DDL (`infra/clickhouse/*_dbschema.sql`) is removed. A new database is baseline + all migrations, so there is one path.
 - The phase is in the file name: `__pre` runs before the rollout (expansions), `__post` runs after a successful rollout (drops). A revision can have one of each.
@@ -296,9 +299,13 @@ Generated automatically from the lock diff, through a dialect renderer (ClickHou
 - `DROP COLUMN` (post) for retired fields;
 - `DROP TABLE` (post) for retired entities.
 
-**Stubs.** When a change probably needs hand-written SQL (a key or `ORDER BY` change in a new lineage, a backfill you might want so analytics queries see the upcast values, or anything the renderer can't express), the generator writes the file with an `-- ARQ-TODO: <what to decide>` marker. `bld.sh cg` and CI fail until the marker is replaced by SQL or by a comment explaining why none is needed.
+Each new revision's file holds the cumulative diff from the base lock, so a branch that changes an entity twice still gets one file, and codegen deletes it again if the change is reverted. Comment changes are cosmetic and don't bump the revision, so they reach ClickHouse with the next schema change of that entity. A field that becomes `legacy` loses its `DEFAULT` and becomes `Nullable`, so rows written afterwards leave it NULL.
 
-### 7.3 Application (deploy time, `tools/arq-migrate`)
+Record header columns belong to the profile's storage (`Storage` in `codegen/script/gen.py`), not to the entity locks, so a header change always produces a stub under `<kind>/_header/`.
+
+**Stubs.** When a change probably needs hand-written SQL (a key or `ORDER BY` change in a new lineage, a backfill you might want so analytics queries see the upcast values, or anything the renderer can't express), the generator writes the file with an `-- ARQ-TODO: <what to decide>` marker. `bld.sh cg` and CI fail until the marker is replaced by SQL or by a comment explaining why none is needed. Once the marker is gone, codegen leaves the file alone.
+
+### 7.3 Application (deploy time, `tools/arq_migrate`)
 
 A small in-repo Python tool (no external migration framework). ClickHouse needs idempotent non-transactional DDL and our pre/post phases, neither of which off-the-shelf tools model well.
 
@@ -306,11 +313,24 @@ A small in-repo Python tool (no external migration framework). ClickHouse needs 
 - `arq-migrate post`: the same for `__post` files. It only runs after the rollout has succeeded.
 - `arq-migrate verify`: compares `system.columns`/`system.tables` with the locks.
 - `arq-migrate status`: lists applied and pending migrations.
-- It refuses to run if an applied file's checksum has changed.
+- It refuses to run if an applied file's checksum has changed, or an applied file is gone.
+- A file is recorded only after all its statements succeed. A failed file is simply run again.
+- It connects through the same datasource TOML as the services: `<env>.toml` (`--env`, else `$ARQ_env`, else `DEFAULT`), data source `ClickHouseDB`, connection `Main`. The client is `clickhouse-driver`, over the native port the services use.
 
 Pre and post sets are independent because physical names are never reused, so a pending post migration can't block a later pre migration.
 
-Deployment: a k8s `Job` runs `pre` before the services roll out, and another runs `post` after they do. Both can also be run by hand.
+For now it is run by hand from a developer machine, around a deploy:
+
+```
+pip install -r tools/arq_migrate/requirements.txt
+python tools/arq_migrate/arq_migrate.py status --env DEV   # what will run
+python tools/arq_migrate/arq_migrate.py pre --env DEV      # before the new images roll out
+#   ...roll out the new images...
+python tools/arq_migrate/arq_migrate.py post --env DEV     # once no old pod is left
+python tools/arq_migrate/arq_migrate.py verify --env DEV
+```
+
+`--env DEV` reads `ARQLib/etc/datasources/DEV.toml`, whose cluster host names resolve while connected to the cluster (e.g. with Telepresence). Automating these steps, as Jobs ordered around the rollout, waits for the release and deployment design: they need deploys to be git changes of a pinned image tag, which today's floating `:master` tag isn't.
 
 ---
 
@@ -418,10 +438,10 @@ The generic part is the generator's core (message model, lock, classifier, migra
 2. **Generator core refactor.** *(done)* Message model + profiles, with golden-output tests written *before* the refactor to prove the outputs are unchanged. Record headers defined as `[record_header]` in each profile's definitions file; shared proto conversion macros used by every generated converter. `StreamTopicPartitionOffset` and `UUID` stay hand-written protos with explicit presence (§9).
 3. **Resolver + locks + classifier + report**, with `bld.sh cg` integration, base locks from the merge-base, and CI gates. *(done)*
 4. **Statuses and upcasting.** *(done, before migrations)* `status`, `default` and `note` in the TOML. Deprecated attributes (C++ members, proto, C# via SWIG `%feature("cs:attributes")`), with the warnings suppressed in generated code. Read-side defaults in converters and ClickHouse `DEFAULT`s. Reserved ids and names for retired fields and entities. `Legacy::<Name>LegacyFieldsR<revision>` structs and `upcast()` hooks in the proto and ClickHouse readers. Revision exposed on `Traits<T>` and `Meta::EntityMetadata`. Until migrations exist, a status change against an existing database needs its columns altered by hand.
-5. **Migrations.** Baseline, renderer, pre/post files, stubs, `tools/arq-migrate`, k8s Jobs, ClickHouse integration tests. Remove fresh-install DDL.
+5. **Migrations.** *(done)* Baseline, renderer, pre/post files, stubs, `tools/arq_migrate` (run by hand for now, §7.3), ClickHouse integration tests (a CI job with a ClickHouse service container). Fresh-install DDL removed. Running migrations as part of a deploy waits for the release/deployment design.
 6. **Fixtures** (`bld.sh fixtures`), the forward-compat test, `buf breaking`, and the hand-written converter completeness test (§10).
 7. **Prove it.** Perform the §6.3 examples on a branch (keep `Currency.numericCode` for real), document the workflow in `docs/`, update the roadmap and AGENTS.md rules, and meet the Phase 1 exit condition.
 
 **Deferred:** a second SQL dialect, expand/contract dual-write generation, new-lineage tooling, `arq-schema` header consumers, JSON/HTTP API versioning, moving NATS-only messages into the DSL, and the `common` profile (§9).
 
-**Good slices for Evan** (per AGENTS.md): `tools/arq-migrate` (step 5), the shape of the legacy struct and `upcast()` API (step 4), and the classifier rules (step 3).
+**Good slices for Evan** (per AGENTS.md): the shape of the legacy struct and `upcast()` API (step 4), and the classifier rules (step 3).

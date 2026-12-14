@@ -106,9 +106,7 @@ def test_rename_pins_physical_names_and_moves_the_lock(tmp_path, classify_as):
     assert lock['fields'][0]['name'] == 'lastTradePrice'
     assert lock['fields'][0]['column'] == 'Last'
 
-    schema = (out / 'infra' / 'clickhouse' / 'mktdata_dbschema.sql').read_text()
-    assert 'CREATE TABLE IF NOT EXISTS MktData.EQPrices' in schema
-    assert '`Last` Float64' in schema
+    assert not (out / 'infra' / 'clickhouse' / 'migrations' / 'mktdata' / 'EQPrices' / 'r0002__pre.sql').exists()
 
 
 @pytest.mark.parametrize('change_class, revision', [

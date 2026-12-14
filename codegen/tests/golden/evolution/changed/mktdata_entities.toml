@@ -1,0 +1,47 @@
+# The branch of the migration golden test: one of each change the migration renderer handles.
+[record_header]
+comment = "Metadata header common to all Market Data records."
+members = [
+    { id = 1, name = "id",            type = "string" },
+    { id = 2, name = "asofTs",        type = "datetime" },
+    { id = 3, name = "isActive",      type = "bool", cpp_default = "true" },
+    { id = 4, name = "lastUpdatedTs", type = "datetime" },
+    { id = 5, name = "lastUpdatedBy", type = "string" },
+]
+
+[[entities]]
+id = 1
+name = "Quote"
+name_plural = "Quotes"
+type_string = "QTE"
+comment = "A two-way quote from a market maker."
+members = [
+    { id = 1, name = "bid",    type = "double", comment = "Best bid price." },
+    { id = 2, name = "ask",    type = "double", default = 0.0, status = "legacy" },
+    { id = 3, name = "size",   type = "uint32", optional = true },
+    { id = 4, name = "venue",  type = "string", optional = true, comment = "Trading venue.", status = "retired" },
+    { id = 5, name = "firm",   type = "bool",   optional = true },
+    { id = 6, name = "spread", type = "double", default = 1.0 },
+    { id = 7, name = "mid",    type = "double", default = 0.0, comment = "Mid price." },
+    { id = 8, name = "source", type = "string", optional = true },
+]
+
+[[entities]]
+id = 2
+name = "Trade"
+name_plural = "Trades"
+type_string = "TRD"
+status = "retired"
+comment = "Trades."
+members = [
+    { id = 1, name = "price", type = "double" },
+]
+
+[[entities]]
+id = 3
+name = "Fixing"
+name_plural = "Fixings"
+type_string = "FIX"
+members = [
+    { id = 1, name = "value", type = "double" },
+]

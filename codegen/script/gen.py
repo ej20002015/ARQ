@@ -25,6 +25,8 @@ from classifier import ChangeClass, classify
 import locks
 from locks import KindLocks, LockError
 import report
+import migrations
+from migrations import Storage
 from report import MessageResult
 
 
@@ -226,6 +228,7 @@ class Profile:
     definitions_file: str = ''
     header_name = 'RecordHeader'
     wrappers: List[Dict[str, Any]] = []
+    storage: Storage
 
     def physical_names(self, entity: Message) -> Dict[str, str]:
         """Names of the storage and topics created for a new entity. Pinned in its lock from then on."""
@@ -263,6 +266,18 @@ class RefDataProfile(Profile):
             {'id': 3, 'name': 'expectedVersion', 'type': 'uint32'},
         ]},
     ]
+    storage = Storage(
+        leading_columns=(
+            "`UUID` UUID COMMENT 'The immutable, globally unique system identifier (Machine Key)'",
+        ),
+        trailing_columns=(
+            "`_IsActive` UInt8 COMMENT 'Boolean flag (1=Active, 0=Inactive)'",
+            "`_LastUpdatedTs` DateTime64(6) DEFAULT now64(6) COMMENT 'Timestamp of the last update to this record'",
+            "`_LastUpdatedBy` String COMMENT 'User or system that last updated this record'",
+            "`_Version` UInt32 DEFAULT 0 COMMENT 'Version number for optimistic concurrency control'",
+        ),
+        table_clauses=('ENGINE = MergeTree', 'ORDER BY (UUID, _LastUpdatedTs)', 'PRIMARY KEY (UUID)'),
+    )
 
     def physical_names(self, entity: Message) -> Dict[str, str]:
         name = entity.name
@@ -300,6 +315,19 @@ class MktDataProfile(Profile):
             {'id': 2, 'name': 'mktName', 'type': 'string'},
         ]},
     ]
+    storage = Storage(
+        leading_columns=(
+            "`MarketName` LowCardinality(String) COMMENT 'The name of the market this data belongs to (e.g., LIVE, EOD_20250724).'",
+            "`ID` String COMMENT 'The unique identifier for the market data entity.'",
+            "`AsofTs` DateTime64(6) COMMENT 'The point-in-time when the market data was effective'",
+        ),
+        trailing_columns=(
+            "`_IsActive` UInt8 COMMENT 'Indicates if the record is still active'",
+            "`_LastUpdatedTs` DateTime64(6) DEFAULT now64(6) COMMENT 'The timestamp of the last update to this record'",
+            "`_LastUpdatedBy` String COMMENT 'The user who last updated the record'",
+        ),
+        table_clauses=('ENGINE = MergeTree', 'ORDER BY (`MarketName`, `ID`, `AsofTs`, `_LastUpdatedTs`)'),
+    )
 
     def physical_names(self, entity: Message) -> Dict[str, str]:
         name = entity.name
@@ -594,6 +622,8 @@ class CodeGenerator:
         types = self.types_data.get('types', {})
         self.results = []
         self.locks_by_kind = {}
+        self.planned_migrations = []
+        self.migration_revisions = {}
         for kind, definitions in self.definitions_by_kind.items():
             profile = self.profiles[kind]
             base = base_by_kind.get(kind, KindLocks())
@@ -619,6 +649,7 @@ class CodeGenerator:
             self._classify(kind, base.entities, resolved.entities)
             self._classify(kind, base.wrappers, resolved.wrappers)
             self.locks_by_kind[kind] = resolved
+            self._plan_migrations(kind, profile, base, resolved)
 
         text = report.render(self.results, base_description)
         print('\n' + text)
@@ -633,6 +664,26 @@ class CodeGenerator:
                 f"Rejected schema changes to {', '.join(rejected)}; see {report_path}"
             )
         locks.write_locks(self.output_dir, self.locks_by_kind)
+        unresolved = migrations.write(self.output_dir, self.planned_migrations, self.migration_revisions)
+        if unresolved:
+            raise CodeGenerationError(
+                f"Migrations need hand-written SQL: replace the {migrations.TODO_MARKER} marker in "
+                + ', '.join(path.relative_to(self.output_dir).as_posix() for path in unresolved)
+            )
+
+    def _plan_migrations(self, kind: str, profile: Profile, base: KindLocks, resolved: KindLocks) -> None:
+        results = {r.name: r for r in self.results if r.kind == kind and r.resolved is not None}
+        planned = []
+        for entity_id, lock in resolved.entities.items():
+            found = migrations.entity_migrations(kind, base.entities.get(entity_id), lock, profile.storage)
+            self.migration_revisions[migrations.MIGRATIONS_DIR / kind / lock['physical']['table'].split('.')[-1]] = lock['revision']
+            planned.append((lock['name'], found))
+        header = resolved.wrappers[profile.header_name]
+        planned.append((header['name'], migrations.header_migrations(kind, base.wrappers.get(profile.header_name), header)))
+        self.migration_revisions[migrations.MIGRATIONS_DIR / kind / migrations.HEADER_DIR] = header['revision']
+        for name, found in planned:
+            results[name].migrations = found
+            self.planned_migrations.extend(found)
 
     def _classify(self, kind: str, base: Dict[Any, Dict[str, Any]],
                   resolved: Dict[Any, Dict[str, Any]]) -> None:
