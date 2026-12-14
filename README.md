@@ -3,16 +3,16 @@
 This branch is updated by the weekly benchmark workflow. Raw Google Benchmark JSON
 is retained with each workflow run as an artifact.
 
-**Latest run:** 2026-12-07T13:46:11Z
+**Latest run:** 2026-12-14T19:38:50Z
 
 | Context | Value |
 |---|---|
-| Commit | [62bd2c702aad](https://github.com/ej20002015/ARQ/commit/62bd2c702aad4d2ad2de61cc4047c8d784041b0e) |
-| Workflow | [run 47833504896](https://github.com/ej20002015/ARQ/actions/runs/47833504896) |
+| Commit | [910129f76582](https://github.com/ej20002015/ARQ/commit/910129f7658212a1f1070cce17a2ccbaeed32328) |
+| Workflow | [run 49373408232](https://github.com/ej20002015/ARQ/actions/runs/49373408232) |
 | Branch | `master` |
 | Runner | ubuntu-24.04 |
 | Compiler | GCC 14.3.0 |
-| CPU | Intel(R) Xeon(R) 6975P-C |
+| CPU | Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz |
 | Logical CPUs | 4 |
 | Google Benchmark | v1.9.1 |
 
@@ -20,14 +20,14 @@ is retained with each workflow run as an artifact.
 
 | Suite | Benchmark | Median CPU | Change | Median real | Throughput | CPU CV |
 |---|---|---:|---:|---:|---:|---:|
-| ARQMarket | `MarketBenchmark/AcquireSnapshotAndReadFXRate/MarketSize:32` | 15.3 ns | new baseline | 15.3 ns | 65.4 M/s | 0.11% |
-| ARQMarket | `MarketBenchmark/AcquireSnapshotAndReadFXRate/MarketSize:512` | 14.7 ns | new baseline | 14.7 ns | 68.2 M/s | 0.08% |
-| ARQMarket | `MarketBenchmark/AcquireSnapshotAndReadFXRate/MarketSize:8192` | 15.2 ns | new baseline | 15.2 ns | 65.9 M/s | 0.17% |
-| ARQMarket | `MarketBenchmark/UpdateSnapshot/MarketSize:32/UpdateSize:1` | 42.3 µs | new baseline | 42.1 µs | 23.7 k/s | 5.06% |
-| ARQMarket | `MarketBenchmark/UpdateSnapshot/MarketSize:512/UpdateSize:1` | 42.4 µs | new baseline | 42.3 µs | 23.6 k/s | 5.83% |
-| ARQMarket | `MarketBenchmark/UpdateSnapshot/MarketSize:8192/UpdateSize:1` | 46.5 µs | new baseline | 46.3 µs | 21.5 k/s | 5.15% |
-| ARQMarket | `MarketBenchmark/UpdateSnapshot/MarketSize:8192/UpdateSize:32` | 45.6 µs | new baseline | 45.5 µs | 701 k/s | 3.49% |
-| ARQUtils | `LoggerBenchmark/InfoLogging` | 5.28 µs | new baseline | 5.3 µs | 189 k/s | 1.31% |
+| ARQMarket | `MarketBenchmark/AcquireSnapshotAndReadFXRate/MarketSize:32` | 20.4 ns | new baseline | 20.4 ns | 48.9 M/s | 0.42% |
+| ARQMarket | `MarketBenchmark/AcquireSnapshotAndReadFXRate/MarketSize:512` | 18.8 ns | new baseline | 18.8 ns | 53.2 M/s | 0.05% |
+| ARQMarket | `MarketBenchmark/AcquireSnapshotAndReadFXRate/MarketSize:8192` | 19.3 ns | new baseline | 19.3 ns | 51.7 M/s | 0.44% |
+| ARQMarket | `MarketBenchmark/UpdateSnapshot/MarketSize:32/UpdateSize:1` | 86.4 µs | new baseline | 86.2 µs | 11.6 k/s | 3.36% |
+| ARQMarket | `MarketBenchmark/UpdateSnapshot/MarketSize:512/UpdateSize:1` | 86 µs | new baseline | 85.8 µs | 11.6 k/s | 41.99% |
+| ARQMarket | `MarketBenchmark/UpdateSnapshot/MarketSize:8192/UpdateSize:1` | 85.8 µs | new baseline | 85.6 µs | 11.7 k/s | 0.83% |
+| ARQMarket | `MarketBenchmark/UpdateSnapshot/MarketSize:8192/UpdateSize:32` | 89.1 µs | new baseline | 88.9 µs | 359 k/s | 0.64% |
+| ARQUtils | `LoggerBenchmark/InfoLogging` | 7.57 µs | new baseline | 7.98 µs | 132 k/s | 17.20% |
 
 CPU-time changes are relative to the previous run with the same runner image,
 compiler, CPU model, logical CPU count and Google Benchmark version. Negative values
