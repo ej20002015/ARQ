@@ -1,0 +1,19 @@
+{
+  "header": {
+    "uuid": "00000000-0000-7000-8000-000000000001",
+    "isActive": true,
+    "lastUpdatedTs": "2023-11-14T22:13:23.000003Z",
+    "lastUpdatedBy": "lastUpdatedBy-4",
+    "version": 500007
+  },
+  "data": {
+    "desk": null,
+    "bookID": "bookID-1",
+    "limit": 3.25,
+    "isInternal": true,
+    "openedTs": null,
+    "trader": "trader-6",
+    "currency": "currency-8",
+    "maxTrades": 900007
+  }
+}

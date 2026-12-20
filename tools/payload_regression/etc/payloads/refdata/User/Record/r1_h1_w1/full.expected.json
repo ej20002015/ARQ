@@ -1,0 +1,15 @@
+{
+  "header": {
+    "uuid": "00000000-0000-7000-8000-000000000001",
+    "isActive": true,
+    "lastUpdatedTs": "2023-11-14T22:13:23.000003Z",
+    "lastUpdatedBy": "lastUpdatedBy-4",
+    "version": 500007
+  },
+  "data": {
+    "userID": "userID-1",
+    "fullName": "fullName-2",
+    "email": "email-3",
+    "tradingDesk": "tradingDesk-4"
+  }
+}

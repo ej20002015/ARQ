@@ -1,0 +1,19 @@
+{
+  "record": {
+    "header": {
+      "id": "id-1",
+      "asofTs": "2023-11-14T22:13:22.000002Z",
+      "isActive": true,
+      "lastUpdatedTs": "2023-11-14T22:13:24.000004Z",
+      "lastUpdatedBy": "lastUpdatedBy-5"
+    },
+    "data": {
+      "ask": 3.25,
+      "bid": 1.25,
+      "size": 200007,
+      "spread": 4.25,
+      "isFirm": false
+    }
+  },
+  "mktName": "mktName-2"
+}

@@ -47,3 +47,9 @@ target_link_libraries(proto-lib
 set_target_properties(proto-lib PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 set(PROTO_GRPC_LINK_LIB "proto-lib" PARENT_SCOPE)
+
+# Wire-breaking changes against master, with buf. Labelled "schema" so ordinary test runs skip it; run with `bld pb`.
+add_test(NAME proto_breaking
+    COMMAND ${CMAKE_COMMAND} -DBUF_EXECUTABLE=${BUF_EXECUTABLE} -P "${CMAKE_CURRENT_SOURCE_DIR}/check_breaking.cmake"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+set_tests_properties(proto_breaking PROPERTIES LABELS "schema")
