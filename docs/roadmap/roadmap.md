@@ -36,7 +36,7 @@ Complete this before introducing durable trade schemas. The agreed design, inclu
 3. [x] Resolver, lock files, change classifier, compatibility report and CI gates.
 4. [x] Field and entity statuses, legacy fields and `upcast()` hooks.
 5. [x] Generated forward-only ClickHouse migrations with pre/post-deploy phases and the `arq-migrate` applier.
-6. [ ] Payload regression tests, forward-compatibility test, `buf breaking` and a completeness test for hand-written converters.
+6. [x] Payload regression tests and `buf breaking`. The forward-compatibility test is deferred until rolling deploys are in use (type widening is now a two-release change instead); the hand-written converter completeness test was dropped.
 7. [ ] Exercise the representative changes end to end and document the workflow.
 
 ### Compatibility rules

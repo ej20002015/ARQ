@@ -208,7 +208,7 @@ Every change the resolver detects falls into one of four classes:
 | Deprecate | safe | `status = "deprecated"` | `[[deprecated]]`/`[Obsolete]`, proto `deprecated` | "Callers get warnings." |
 | Retire optional field | safe | `status = "retired"` | Proto `reserved`, member removed, `DROP COLUMN IF EXISTS` (**post**) | "Destructive: column dropped after rollout. Old values are no longer readable. Use `legacy` if you need them." |
 | Retire non-optional field | safe (2 releases) | Release 1: `deprecated` plus `optional = true` or a `default`. Release 2: `retired`. | As above, in release 2 | Release 1 lets N‑1 readers cope when release 2 stops writing it. The tool rejects going straight from active non-optional to retired. |
-| Widen type, same wire type (e.g. `uint8`→`uint32`) | safe, with condition | Change `type` | `MODIFY COLUMN` (pre; ClickHouse rewrites parts, flagged for large tables) | "Don't write values outside the old range until the next release (N‑1 would truncate them)." |
+| Widen type, same wire type (e.g. `uint8`→`uint32`) | safe (2 releases) | Release 1: change `type`; readers accept the wider range but writers stay within the old one. Release 2: write the full range. | `MODIFY COLUMN` in release 1 (pre; ClickHouse rewrites parts, flagged for large tables) | N‑1 readers narrow the wire value and would silently truncate a value outside the old range. |
 | Change type, different wire type (e.g. `double`→`decimal`) | cutover | Add a new field with a new id. Mark the old field `legacy`. Implement `upcast()`. | New proto field + `ADD COLUMN` (pre). Old column kept. | Cutover. "Implement `upcast()` for …" |
 | Change meaning (same type) | cutover | Same as above: **same id means same meaning, so new meaning means new id** | Same as above | Cutover |
 | Change a field's id or type in place | rejected | — | — | "Ids and wire types are permanent. Add a new field." |
@@ -414,9 +414,9 @@ The generic part is the generator's core (message model, lock, classifier, migra
 - The tool maps each type directory to its C++ type: generated entries in `src/gen_*_payloads.cpp`, hand-written ones in `src/registry.cpp`.
 - `.bin` files are immutable once merged (CI). Only `.expected.json` may change, and only together with an upcaster or deliberate rendering change. Retiring an entity deletes its cases.
 
-**Forward-compat test:** the previous release's generated protos/converters (built from `master`'s locks in CI) decode the current writer's regression payloads for every message whose change is classified safe.
+**Forward-compat test (deferred):** the previous release's tool (built from the merge-base with `master` in CI) decodes the current revision's regression payloads for every message whose change is not a cutover, and its view must match the new `expected.json` on the keys it knows. Deferred until rolling deploys are in use: protobuf skips unknown fields, and the one safe change that breaks N-1 readers (type widening, which they truncate) is classified *safe (2 releases)*.
 
-**Hand-written converter completeness:** for every persisted hand-written proto (§9), a test builds a fully populated C++ value, converts it to proto and uses the message descriptor to assert every non-reserved field is present, so a field added to the proto but missed in the converter fails the build.
+**Hand-written converter completeness (not planned):** a descriptor walk asserting a fully populated value sets every proto field. Dropped for now; the hand-written types are few and covered by their converter tests and regression payloads.
 
 **Upcasters:** unit tests beside each function.
 
@@ -444,7 +444,7 @@ The generic part is the generator's core (message model, lock, classifier, migra
 3. **Resolver + locks + classifier + report**, with `bld.sh cg` integration, base locks from the merge-base, and CI gates. *(done)*
 4. **Statuses and upcasting.** *(done, before migrations)* `status`, `default` and `note` in the TOML. Deprecated attributes (C++ members, proto, C# via SWIG `%feature("cs:attributes")`), with the warnings suppressed in generated code. Read-side defaults in converters and ClickHouse `DEFAULT`s. Reserved ids and names for retired fields and entities. `Legacy::<Name>LegacyFieldsR<revision>` structs and `upcast()` hooks in the proto and ClickHouse readers. Revision exposed on `Traits<T>` and `Meta::EntityMetadata`. Until migrations exist, a status change against an existing database needs its columns altered by hand.
 5. **Migrations.** *(done)* Baseline, renderer, pre/post files, stubs, `tools/arq_migrate` (run by hand for now, §7.3), ClickHouse integration tests (a CI job with a ClickHouse service container). Fresh-install DDL removed. Running migrations as part of a deploy waits for the release/deployment design.
-6. **Payload regression tests** (`bld.sh pl`), the forward-compat test, `buf breaking`, and the hand-written converter completeness test (§10).
+6. **Payload regression tests** (`bld.sh pl`) and `buf breaking`. *(done)* The forward-compat test is deferred and the hand-written converter completeness test dropped (§10).
 7. **Prove it.** Perform the §6.3 examples on a branch (keep `Currency.numericCode` for real), document the workflow in `docs/`, update the roadmap and AGENTS.md rules, and meet the Phase 1 exit condition.
 
 **Deferred:** a second SQL dialect, expand/contract dual-write generation, new-lineage tooling, `arq-schema` header consumers, JSON/HTTP API versioning, moving NATS-only messages into the DSL, and the `common` profile (§9).
