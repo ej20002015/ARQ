@@ -1,0 +1,33 @@
+{#
+  JSON converters for one generated message: every canonical member under its C++ name. Legacy members
+  aren't C++ members, so they never appear; the upcasters fold them in before a value reaches JSON.
+#}
+
+{% macro read_member(var, member) -%}
+{%- if member.optional -%}
+JSONSer::readOptional( j, "{{ member.name }}", {{ var }}.{{ member.name }} );
+{%- elif member.cpp_default_value is defined -%}
+JSONSer::readRequired( j, "{{ member.name }}", {{ var }}.{{ member.name }}, {{ member.cpp_default_value }} );
+{%- else -%}
+JSONSer::readRequired( j, "{{ member.name }}", {{ var }}.{{ member.name }} );
+{%- endif -%}
+{%- endmacro %}
+
+{% macro message_converters(type, var, message) %}
+template<typename BasicJsonType>
+void to_json( BasicJsonType& j, const {{ type }}& {{ var }} )
+{
+    j = BasicJsonType::object();
+    {% for member in message.members %}
+    j["{{ member.name }}"] = {{ var }}.{{ member.name }};
+    {% endfor %}
+}
+
+template<typename BasicJsonType>
+void from_json( const BasicJsonType& j, {{ type }}& {{ var }} )
+{
+    {% for member in message.members %}
+    {{ read_member(var, member) }}
+    {% endfor %}
+}
+{% endmacro %}

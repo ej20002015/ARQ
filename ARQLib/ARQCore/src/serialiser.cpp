@@ -19,6 +19,7 @@ std::shared_ptr<Serialiser> SerialiserFactory::create( const SerialiserImpl impl
 	switch( impl )
 	{
 		case SerialiserImpl::Protobuf: dynaLibName = "ARQProtobuf"; break;
+		case SerialiserImpl::JSON:     dynaLibName = "ARQJson";     break;
 		default:
 			ARQ_ASSERT( false );
 	}

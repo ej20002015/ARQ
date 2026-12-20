@@ -11,7 +11,7 @@ Status: **agreed design for Phase 1**, 7 December 2026. Implementation progress 
 3. **Read-anything-retained.** Current code can read **every persisted record that is still retained anywhere**, however old and however many releases ago it was written: Kafka topics of every kind (observations, current/compacted, refdata updates, commands), Redis and ClickHouse. Retention decides how much history exists. It is never shortened or lengthened by the schema design. The guarantee starts at the Phase 1 baseline (§11 step 1). Earlier dev data is discarded.
 4. **N‑1 rolling compatibility for the safe set.** For the changes in §6 marked *safe*, release N and release N‑1 can run side by side in either direction, so a normal rolling deploy works. Other changes use a coordinated cutover (§8).
 5. **Ephemeral messages** (NATS-only: `MarketUpdateBatch`, `RefDataCommandResponse`) only need N‑1 ↔ N compatibility.
-6. **Git is the registry.** Schema history lives in checked-in TOML, lock files, migrations and fixtures. There is no central schema service. Concurrent development is handled by git conflicts plus CI checks.
+6. **Git is the registry.** Schema history lives in checked-in TOML, lock files, migrations and regression payloads. There is no central schema service. Concurrent development is handled by git conflicts plus CI checks.
 7. **Same workflow for every kind.** Refdata entities, mktdata entities and their record headers follow identical rules, because the rules live in a shared generator core.
 
 Non-goals for Phase 1: a second SQL backend, dual-write tooling for rolling semantic changes, gateway JSON/HTTP API versioning, and new-lineage tooling (designed here, built when first needed).
@@ -24,12 +24,12 @@ Non-goals for Phase 1: a second SQL backend, dual-write tooling for rolling sema
 |---|---|
 | **Message** | A named structure with permanently numbered fields. It is the generator's core model. Everything below is a message plus extras. |
 | **Profile** | The extras a kind of message gets. `refdata`: record header, `XRecord` wrapper, commands, ClickHouse table, Kafka command/update topics, caches, C# repository. `mktdata`: record header, `XRecord`/`XRecordMessage`, `RecordCollection` slot, observation/current topics, ClickHouse table, Redis keys. A `common` profile for plain value types arrives with the first one that needs generated C++ (§9). |
-| **Durability** | `persisted` (default; full read-anything-retained guarantee, golden fixtures) or `ephemeral` (N‑1 only). Entities are always `persisted`. |
+| **Durability** | `persisted` (default; full read-anything-retained guarantee, payload regression tests) or `ephemeral` (N‑1 only). Entities are always `persisted`. |
 | **Field id** | The field's permanent Protobuf field number, unique within its message, never reused. It is the field's identity for codegen, migrations and compatibility checks. There is no separate identifier. |
 | **Message id** | Permanent integer per message within its kind. Used as the `RecordCollection` tag for mktdata and as the lock key. Never reused. |
 | **Physical names** | SQL table and column names, Kafka topic names, Redis key prefixes and `type_string`. Set when first created, then pinned in the lock so that domain renames never move data. |
 | **Lock** | Generated, checked-in, fully resolved description of one message (`*.lock.toml`). **Templates render from locks only.** |
-| **Revision** | Integer per message, bumped once per PR that changes the message's schema-relevant content. Used for naming migrations and fixtures and in reports. Readers never dispatch on it. |
+| **Revision** | Integer per message, bumped once per PR that changes the message's schema-relevant content. Used for naming migrations and regression payloads and in reports. Readers never dispatch on it. |
 | **Status** | Lifecycle of a field or message: `active`, `deprecated`, `legacy`, `retired` (§3.3). |
 
 ---
@@ -119,7 +119,7 @@ TOML ──► resolver ──► locks (codegen/schema/locks/**.lock.toml) ─�
             ▲                         │
             │                         ├─► migrations (infra/clickhouse/migrations/**)
      base locks from                  ├─► compatibility report (codegen/schema_report.md + console)
-     merge-base with master           └─► fixture stubs list
+     merge-base with master           └─► payload regression registry
 ```
 
 ### 4.1 Locks
@@ -367,7 +367,7 @@ Every change gets its class, the migrations it produced, and explicit deploy ste
 EQPrice r3 -> r4
   [cutover]  field 6 'volume' -> legacy 'sessionVolume'; new field 8 'intervalVolume'
              - implement upcast(EQPrice&, EQPriceLegacyFieldsR4)     (ARQLib/ARQMarket/src/mktdata_upcasters.cpp)
-             - add golden fixture r4 (bld.sh fixtures)
+             - review the seeded payload cases, then bld.sh pl write
              - deploy: coordinated cutover for EQPrice producers/consumers (docs/design/schema-evolution.md#82)
   [safe]     field 7 'vwap' retired
              - post-deploy: mktdata/EQPrice/r0004__post.sql  DROP COLUMN Vwap   (DESTRUCTIVE)
@@ -383,11 +383,11 @@ Release summary: CUTOVER required (EQPrice). 1 pre, 1 post migration.
 
 | Group | Examples | Treatment |
 |---|---|---|
-| Record headers | `RD::RecordHeader`, `MD::RecordHeader` | `[record_header]` in the profile's own definitions file. Same message model, rules and fixtures as entities; locked with the wrappers. |
-| Profile wrappers | `XRecord`, `XRecordMessage`, `RecordCollection`, `UpsertX`, `DeactivateX` | Fields declared in the profile classes. Locked in `_wrappers.lock.toml` (`RecordCollection` through the entity ids). Same rules and fixtures (all persisted). Fixed fields move into the profile file (e.g. a `[command]` table) when they first need to change. |
+| Record headers | `RD::RecordHeader`, `MD::RecordHeader` | `[record_header]` in the profile's own definitions file. Same message model, rules and regression payloads as entities; locked with the wrappers. |
+| Profile wrappers | `XRecord`, `XRecordMessage`, `RecordCollection`, `UpsertX`, `DeactivateX` | Fields declared in the profile classes. Locked in `_wrappers.lock.toml` (`RecordCollection` through the entity ids). Same rules and regression payloads (all persisted). Fixed fields move into the profile file (e.g. a `[command]` table) when they first need to change. |
 | Shared persisted value types with generated C++ | Phase 2 event envelope and command outcomes, Phase 4 trade events, later. | A `common` profile (`common_types.toml`) that generates the proto, the C++ struct into the owning module and its converters. Built with its first user. |
-| Ephemeral | `MarketUpdateBatch`, `RefDataCommandResponse` (NATS) | Stay hand-written `.proto` with hand-written converters. CI runs `buf breaking --against '.git#branch=master'` (WIRE rules). Can move to the `common` profile whenever generation would help. |
-| Persisted hand-written | `StreamTopicPartitionOffset` (stored in Redis), `UUID` | Hand-written `.proto` with explicit presence, hand-written C++ types and converters (the C++ types are richer than plain structs). Covered by `buf breaking` and golden fixtures (step 6). The `uuid` type alias maps record-header fields onto `ARQ.Proto.ID.UUID`. |
+| Ephemeral | `MarketUpdateBatch`, `RefDataCommandResponse` (NATS) | Stay hand-written `.proto` with hand-written converters. CI runs `buf breaking` (WIRE rules, `proto/buf.yaml`) over all of `proto/` against the merge-base with master; the same script (`proto/check_breaking.cmake`) is the `proto_breaking` ctest, labelled `schema` so ordinary test runs skip it; run it with `bld pb`, using the buf that `bld c` downloads. Can move to the `common` profile whenever generation would help. |
+| Persisted hand-written | `StreamTopicPartitionOffset` (stored in Redis), `UUID` | Hand-written `.proto` with explicit presence, hand-written C++ types and converters (the C++ types are richer than plain structs). Covered by `buf breaking` and the payload regression tests (step 6). The `uuid` type alias maps record-header fields onto `ARQ.Proto.ID.UUID`. |
 
 **Rule:** business facts (trades, lifecycle and domain events, commands, and anything audit, valuation or replay depends on) are always TOML-defined and generated. Hand-written protos are limited to infrastructure plumbing types and ephemeral NATS messages. Their fields, C++ types and converters are maintained by hand, so a hand-written type that starts changing regularly moves into the generator.
 
@@ -403,13 +403,18 @@ The generic part is the generator's core (message model, lock, classifier, migra
 - migration rendering and stub/`ARQ-TODO` detection;
 - golden-output tests of every template against a small sample definition set.
 
-**Golden fixtures (ctest):**
-- For every persisted message and revision: `codegen/schema/fixtures/<kind>/<Name>/r<N>/{full,minimal}.bin` (`full`: every field set to deterministic non-default values; `minimal`: every optional field absent). Each comes with a frozen `written.json` and a reviewed `expected.json` (the current canonical value).
-- `bld.sh fixtures` writes them for any new revision. A test fails if the current revision has none.
-- Fixture files are immutable once merged. Only `expected.json` may change, and only together with an upcaster change.
-- Every build decodes **all** fixtures through the public `Serialiser` and compares against `expected.json`.
+**Payload regression tests (`tools/payload_regression`, ctest `payload_regression_check`, label `payloads`):**
+- A case is `tools/payload_regression/etc/payloads/<type>/<revision>/<name>.bin` plus its reviewed `<name>.expected.json`: the value the current code reads from the bytes, as ARQJson renders it. Generated types live under `<kind>/<Entity>/<Message>/` (e.g. `refdata/User/Record/`), hand-written ones under `misc/<Type>/`. A generated revision directory names every lock revision the bytes depend on (`r` entity, `h` record header, `w` wrapper(s), e.g. `r1_h1_w1`); a hand-written type's is any name, bumped by hand when its `.proto` changes.
+- A case with only an `.expected.json` is *pending*. When a generated message reaches a revision with no case directory, `bld.sh cg` seeds `full` (every field set, values derived from field ids) and `minimal` (every optional field null) there, and never touches an existing directory. Hand-written cases, and extra variations of any type, are added by writing the JSON by hand.
+- `bld.sh pl [check|write|accept] [--filter <path>,...]`:
+  - `write` freezes each pending case: it reads the JSON with the current code, writes the Protobuf bytes, and refuses unless they read back as the same JSON (so a misspelt or missing field is caught; give absent optionals as `null`).
+  - `check` (the ctest) decodes every `.bin` with the current code and compares it with its `.expected.json`. Pending cases and directories with no registered type fail.
+  - `accept` prints and takes each changed `.expected.json`.
+  - `--filter` takes paths under `etc/payloads`: a kind, type, revision or case.
+- The tool maps each type directory to its C++ type: generated entries in `src/gen_*_payloads.cpp`, hand-written ones in `src/registry.cpp`.
+- `.bin` files are immutable once merged (CI). Only `.expected.json` may change, and only together with an upcaster or deliberate rendering change. Retiring an entity deletes its cases.
 
-**Forward-compat test:** the previous release's generated protos/converters (built from `master`'s locks in CI) decode the current writer's fixtures for every message whose change is classified safe.
+**Forward-compat test:** the previous release's generated protos/converters (built from `master`'s locks in CI) decode the current writer's regression payloads for every message whose change is classified safe.
 
 **Hand-written converter completeness:** for every persisted hand-written proto (§9), a test builds a fully populated C++ value, converts it to proto and uses the message descriptor to assert every non-reserved field is present, so a field added to the proto but missed in the converter fails the build.
 
@@ -425,8 +430,8 @@ The generic part is the generator's core (message model, lock, classifier, migra
 - generated output and locks match the TOML (regenerate, then `git diff --exit-code`);
 - the classification against `master` has no rejected changes;
 - no `ARQ-TODO` markers;
-- merged migrations and fixtures are unchanged;
-- fixtures exist and decode;
+- merged migrations and regression payloads (`.bin`) are unchanged;
+- regression payloads exist for every current revision (seeded by `cg`, so the stale-output check catches missing ones) and decode (`payload_regression_check`);
 - `buf breaking` passes for hand-written protos;
 - a PR containing cutover changes must carry the `schema-cutover` label (so the deploy plan is acknowledged).
 
@@ -439,7 +444,7 @@ The generic part is the generator's core (message model, lock, classifier, migra
 3. **Resolver + locks + classifier + report**, with `bld.sh cg` integration, base locks from the merge-base, and CI gates. *(done)*
 4. **Statuses and upcasting.** *(done, before migrations)* `status`, `default` and `note` in the TOML. Deprecated attributes (C++ members, proto, C# via SWIG `%feature("cs:attributes")`), with the warnings suppressed in generated code. Read-side defaults in converters and ClickHouse `DEFAULT`s. Reserved ids and names for retired fields and entities. `Legacy::<Name>LegacyFieldsR<revision>` structs and `upcast()` hooks in the proto and ClickHouse readers. Revision exposed on `Traits<T>` and `Meta::EntityMetadata`. Until migrations exist, a status change against an existing database needs its columns altered by hand.
 5. **Migrations.** *(done)* Baseline, renderer, pre/post files, stubs, `tools/arq_migrate` (run by hand for now, §7.3), ClickHouse integration tests (a CI job with a ClickHouse service container). Fresh-install DDL removed. Running migrations as part of a deploy waits for the release/deployment design.
-6. **Fixtures** (`bld.sh fixtures`), the forward-compat test, `buf breaking`, and the hand-written converter completeness test (§10).
+6. **Payload regression tests** (`bld.sh pl`), the forward-compat test, `buf breaking`, and the hand-written converter completeness test (§10).
 7. **Prove it.** Perform the §6.3 examples on a branch (keep `Currency.numericCode` for real), document the workflow in `docs/`, update the roadmap and AGENTS.md rules, and meet the Phase 1 exit condition.
 
 **Deferred:** a second SQL dialect, expand/contract dual-write generation, new-lineage tooling, `arq-schema` header consumers, JSON/HTTP API versioning, moving NATS-only messages into the DSL, and the `common` profile (§9).

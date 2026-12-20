@@ -1,0 +1,15 @@
+{
+  "targetUUID": "00000000-0000-7000-8000-000000000001",
+  "data": {
+    "desk": "desk-2",
+    "bookID": "bookID-1",
+    "limit": 3.25,
+    "isInternal": true,
+    "openedTs": "2023-11-14T22:13:25.000005Z",
+    "trader": "trader-6",
+    "currency": "currency-8",
+    "maxTrades": 900007
+  },
+  "updatedBy": "updatedBy-3",
+  "expectedVersion": 400007
+}

@@ -54,7 +54,8 @@ class SerialiserFactory : public GlobalAccessor<SerialiserFactory, "SerialiserFa
 public:
 	enum class SerialiserImpl
 	{
-		Protobuf
+		Protobuf,
+		JSON
 	};
 
 public:

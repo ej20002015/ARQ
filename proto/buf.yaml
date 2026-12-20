@@ -1,0 +1,6 @@
+# buf breaking-change detection for every .proto in this directory (run with `bld pb`).
+# WIRE rules: only changes that stop older and newer code exchanging the binary encoding fail.
+version: v2
+breaking:
+  use:
+    - WIRE

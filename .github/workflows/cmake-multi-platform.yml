@@ -17,10 +17,10 @@ on:
 
 jobs:
   # =========================================================
-  # JOB 0: CODEGEN TESTS AND GENERATED-OUTPUT CHECK
+  # JOB 0: SCHEMA - CODEGEN, COMPATIBILITY AND MIGRATIONS CHECKS
   # =========================================================
-  codegen:
-    name: Codegen - tests and generated-output check
+  schema:
+    name: Schema - codegen, compatibility and migrations checks
     runs-on: ubuntu-24.04
 
     steps:
@@ -38,6 +38,12 @@ jobs:
 
     - name: Run generator tests
       run: python -m pytest codegen/tests -q
+
+    # Same pinned buf package and script as the proto_breaking ctest, without configuring the C++ build
+    - name: Check protos for wire-breaking changes against master
+      run: |
+        curl -sSfL https://github.com/ej20002015/ARQ_dependencies/releases/download/1.0.0-alpha/buf-1.76.0-linux-x64.tar.gz | tar -xz -C "$RUNNER_TEMP"
+        cmake -DBUF_EXECUTABLE="$RUNNER_TEMP/buf-1.76.0-linux-x64/buf/buf" -P proto/check_breaking.cmake
 
     - name: Regenerate locks and outputs, classifying changes against master
       run: >
@@ -69,6 +75,16 @@ jobs:
         if [ -n "$changed" ]; then
           echo "$changed"
           echo "::error::Merged migrations are immutable. Add a new revision instead."
+          exit 1
+        fi
+
+    - name: Fail if a merged regression payload has changed
+      run: |
+        changed=$(git diff --name-status --no-renames "$(git merge-base HEAD origin/master)" -- 'tools/payload_regression/etc/payloads/*.bin' \
+          | grep -v '^A' || true)
+        if [ -n "$changed" ]; then
+          echo "$changed"
+          echo "::error::Merged regression payloads are immutable; only their .expected.json may change."
           exit 1
         fi
 
@@ -272,7 +288,7 @@ jobs:
 
     - name: Test
       working-directory: ${{ steps.strings.outputs.build-output-dir }}
-      run: ctest --build-config ${{ matrix.build_type }} --output-on-failure -C ${{ matrix.build_type }} -LE benchmark
+      run: ctest --build-config ${{ matrix.build_type }} --output-on-failure -C ${{ matrix.build_type }} -LE "benchmark|schema"
 
     # ----------------------------------------------------------------
     # SET-UP, BUILD AND TEST Dotnet
@@ -304,7 +320,7 @@ jobs:
   # JOB 2: DOCKER PUBLISH (Only if tests pass)
   # =========================================================
   docker-publish:
-    needs: [codegen, clickhouse-migrations, build]
+    needs: [schema, clickhouse-migrations, build]
     # Don't push Docker images on Pull Requests
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest

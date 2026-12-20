@@ -23,8 +23,10 @@ pushd "!SCRIPT_DIR!..\"
 
 if /I "!TEST_KIND!"=="benchmark" (
     ctest --test-dir .build -C %CONFIG% -L benchmark --output-on-failure !FORWARD_ARGS!
+) else if /I "!TEST_KIND!"=="schema" (
+    ctest --test-dir .build -C %CONFIG% -L schema --output-on-failure !FORWARD_ARGS!
 ) else (
-    ctest --test-dir .build -C %CONFIG% -LE benchmark --parallel --output-on-failure !FORWARD_ARGS!
+    ctest --test-dir .build -C %CONFIG% -LE "benchmark|schema" --parallel --output-on-failure !FORWARD_ARGS!
 )
 
 set EC=%ERRORLEVEL%

@@ -1,0 +1,15 @@
+{
+  "header": {
+    "id": "id-1",
+    "asofTs": "2023-11-14T22:13:22.000002Z",
+    "isActive": true,
+    "lastUpdatedTs": "2023-11-14T22:13:24.000004Z",
+    "lastUpdatedBy": "lastUpdatedBy-5"
+  },
+  "data": {
+    "value": 1.25,
+    "source": null,
+    "fixingTs": "2023-11-14T22:13:24.000004Z",
+    "count": -5000000000007
+  }
+}

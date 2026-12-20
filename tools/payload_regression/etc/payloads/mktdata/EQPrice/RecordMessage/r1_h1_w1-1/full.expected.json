@@ -1,0 +1,21 @@
+{
+  "record": {
+    "header": {
+      "id": "id-1",
+      "asofTs": "2023-11-14T22:13:22.000002Z",
+      "isActive": true,
+      "lastUpdatedTs": "2023-11-14T22:13:24.000004Z",
+      "lastUpdatedBy": "lastUpdatedBy-5"
+    },
+    "data": {
+      "last": 1.25,
+      "bid": 2.25,
+      "ask": 3.25,
+      "open": 4.25,
+      "close": 5.25,
+      "volume": -6000000000007,
+      "vwap": 7.25
+    }
+  },
+  "mktName": "mktName-2"
+}

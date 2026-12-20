@@ -27,6 +27,7 @@ from locks import KindLocks, LockError
 import report
 import migrations
 from migrations import Storage
+import payloads
 from report import MessageResult
 
 
@@ -407,6 +408,7 @@ def template_entity(lock: Dict[str, Any], wrappers: List[Dict[str, Any]]) -> Dic
     entity['wrappers'] = {
         wrapper['name']: {
             'name': expand(wrapper['name']),
+            'revision': wrapper['revision'],
             'members': [{**field, 'name': expand(field['name']), 'proto_type': expand(field['proto_type'])}
                         for field in wrapper['fields']],
         }
@@ -739,6 +741,17 @@ class CodeGenerator:
         data_model = self.template_data(kind)
         for template_path in template_paths:
             self._process_template(template_path, data_model)
+        self._write_payload_seeds(kind)
+
+    def _write_payload_seeds(self, kind: str) -> None:
+        kind_locks = self.locks_by_kind[kind]
+        header_name = self.profiles[kind].header_name
+        written = payloads.write_seeds(
+            self.output_dir, kind, kind_locks.wrappers[header_name], list(kind_locks.entities.values()),
+            [lock for name, lock in kind_locks.wrappers.items() if name != header_name])
+        for case_dir in written:
+            print(f"  (+) Seeded payload regression cases in {case_dir.relative_to(self.output_dir).as_posix()}: "
+                  f"review them, then run `bld.sh pl write`")
 
     def _process_template(self, template_path: Path, data_model: Dict[str, Any]) -> None:
         """Process a single template file."""

@@ -192,6 +192,7 @@ if(WIN32)
     add_prebuilt_dependency(grpc-v1.76.0 "${ARQ_Dependencies_download_path}/grpc-v1.76.0-windows-x64.zip")
     add_prebuilt_dependency(natsc-v3.11.0 "${ARQ_Dependencies_download_path}/nats.c-v3.11.0-windows-x64.zip")
     add_prebuilt_dependency(redis-plus-plus-1.3.15 "${ARQ_Dependencies_download_path}/redis-plus-plus-1.3.15-windows-x64.zip")
+    add_prebuilt_dependency(buf_1.76.0 "${ARQ_Dependencies_download_path}/buf-1.76.0-windows-x64.zip")
 else()
     add_prebuilt_dependency(openssl-v3.6.0 "${ARQ_Dependencies_download_path}/openssl-3.6.0-linux-x64.tar.gz")
     add_prebuilt_dependency(zlib-v1.3.1 "${ARQ_Dependencies_download_path}/zlib-v1.3.1-linux-x64.tar.gz")
@@ -200,6 +201,7 @@ else()
     add_prebuilt_dependency(grpc-v1.76.0 "${ARQ_Dependencies_download_path}/grpc-v1.76.0-linux-x64.tar.gz")
     add_prebuilt_dependency(natsc-v3.11.0 "${ARQ_Dependencies_download_path}/nats.c-v3.11.0-linux-x64.tar.gz")
     add_prebuilt_dependency(redis-plus-plus-1.3.15 "${ARQ_Dependencies_download_path}/redis-plus-plus-1.3.15-linux-x64.tar.gz")
+    add_prebuilt_dependency(buf_1.76.0 "${ARQ_Dependencies_download_path}/buf-1.76.0-linux-x64.tar.gz")
 endif()
 
 # Include cmake standard files that define cmake targets and functions for pre-built binaries
@@ -210,6 +212,7 @@ include("${FETCHCONTENT_EXTRACTED_DIR_SWIG_4.3.1}/cmake/SWIG.cmake")
 include("${FETCHCONTENT_EXTRACTED_DIR_grpc-v1.76.0}/cmake/grpc.cmake")
 include("${FETCHCONTENT_EXTRACTED_DIR_natsc-v3.11.0}/cmake/nats.c.cmake")
 include("${FETCHCONTENT_EXTRACTED_DIR_redis-plus-plus-1.3.15}/cmake/redis-plus-plus.cmake")
+include("${FETCHCONTENT_EXTRACTED_DIR_buf_1.76.0}/cmake/buf.cmake")
 
 # gtest setup
 FetchContent_Declare(
@@ -453,8 +456,9 @@ function(ARQ_define_services_exe_tests EXE_NAME SUB_FOLDER)
     ARQ_define_exe_tests(${EXE_NAME} "services/${SUB_FOLDER}/${EXE_NAME}")
 endfunction()
 
+# DEV_ONLY: a developer tool that is neither installed nor given a build-tree etc copy
 function(ARQ_define_exe EXE_NAME EXE_ROOT_DIR FOLDER_NAME)
-    cmake_parse_arguments(ARG "" "" "LIBRARIES" ${ARGN})
+    cmake_parse_arguments(ARG "DEV_ONLY" "" "LIBRARIES" ${ARGN})
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "Unknown arguments passed to ARQ_define_exe(${EXE_NAME}): ${ARG_UNPARSED_ARGUMENTS}")
     endif()
@@ -499,7 +503,7 @@ function(ARQ_define_exe EXE_NAME EXE_ROOT_DIR FOLDER_NAME)
 
     set_property(TARGET ${EXE_NAME} PROPERTY ARQ_EXE_LIBRARIES "${ARG_LIBRARIES}")
 
-    ARQ_configure_exe(${EXE_NAME} ${EXE_ROOT_DIR} ${FOLDER_NAME})
+    ARQ_configure_exe(${EXE_NAME} ${EXE_ROOT_DIR} ${FOLDER_NAME} ${ARG_DEV_ONLY})
     source_group("src" FILES ${MAIN_SOURCE} ${SOURCES} ${HEADERS})
 endfunction()
 
@@ -547,12 +551,16 @@ function(ARQ_define_exe_tests EXE_NAME EXE_ROOT_DIR)
     )
 endfunction()
 
-function(ARQ_configure_exe EXE_NAME EXE_ROOT_DIR FOLDER_NAME)
+function(ARQ_configure_exe EXE_NAME EXE_ROOT_DIR FOLDER_NAME DEV_ONLY)
     if(NOT WIN32)
         target_link_libraries(${EXE_NAME} PRIVATE stdc++exp) # To enable usage of some c++23 features (e.g. stacktrace)
     endif()
 
     set_target_properties(${EXE_NAME} PROPERTIES FOLDER ${FOLDER_NAME})
+
+    if(DEV_ONLY)
+        return()
+    endif()
 
     # ------------- ETC FILES -------------
 
@@ -669,6 +677,7 @@ add_subdirectory(ARQLib/ARQMath)
 add_subdirectory(ARQLib/ARQClickHouse)
 add_subdirectory(ARQLib/ARQGrpc)
 add_subdirectory(ARQLib/ARQProtobuf)
+add_subdirectory(ARQLib/ARQJson)
 add_subdirectory(ARQLib/ARQNats)
 add_subdirectory(ARQLib/ARQKafka)
 add_subdirectory(ARQLib/ARQRedis)
@@ -686,6 +695,7 @@ add_subdirectory(tools/kafka_example)
 add_subdirectory(tools/nats_publisher)
 add_subdirectory(tools/nats_subscriber)
 add_subdirectory(tools/rd_cmd_publisher)
+add_subdirectory(tools/payload_regression)
 
 # Add SWIG wrappers
 #add_subdirectory(ARQLib/SWIG)

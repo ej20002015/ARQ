@@ -2,3 +2,6 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# Regression payloads are raw Protobuf bytes and must never be converted
+*.bin binary

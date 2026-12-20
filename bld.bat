@@ -68,6 +68,11 @@ if /I "!CMD!"=="g" goto codegen
 if /I "!CMD!"=="cg" goto codegen
 if /I "!CMD!"=="codegen" goto codegen
 
+if /I "!CMD!"=="pb" goto protobreaking
+if /I "!CMD!"=="pl" goto payloads
+if /I "!CMD!"=="payloads" goto payloads
+if /I "!CMD!"=="protobreaking" goto protobreaking
+
 if /I "!CMD!"=="d" goto dockerbuild
 if /I "!CMD!"=="dockerbuild" goto dockerbuild
 
@@ -118,6 +123,16 @@ goto end
 
 :codegen
 call scripts\codegen.bat !MODE! !FORWARD_ARGS!
+set EC=!ERRORLEVEL!
+goto end
+
+:payloads
+call scripts\payloads.bat !MODE! !FORWARD_ARGS!
+set EC=!ERRORLEVEL!
+goto end
+
+:protobreaking
+call scripts\test.bat !MODE! schema !FORWARD_ARGS!
 set EC=!ERRORLEVEL!
 goto end
 

@@ -1,0 +1,11 @@
+{
+  "targetUUID": "00000000-0000-7000-8000-000000000001",
+  "data": {
+    "ccyID": "ccyID-1",
+    "name": "name-2",
+    "decimalPlaces": 21,
+    "settlementDays": 28
+  },
+  "updatedBy": "updatedBy-3",
+  "expectedVersion": 400007
+}

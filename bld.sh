@@ -45,6 +45,8 @@ case "$CMD" in
     i|install)           SCRIPT="scripts/install.sh" ;;
     c|configure)         SCRIPT="scripts/configure.sh" ;;
     g|cg|codegen)        SCRIPT="scripts/codegen.sh" ;;
+    pb|protobreaking)    SCRIPT="scripts/test.sh"; SCRIPT_ARGS=(schema) ;;
+    pl|payloads)         SCRIPT="scripts/payloads.sh" ;;
     d|dockerbuild)       SCRIPT="scripts/dockerbuild.sh" ;;
     dw|dockerbuild-web)  SCRIPT="scripts/dockerbuild-web.sh" ;;
     *)
