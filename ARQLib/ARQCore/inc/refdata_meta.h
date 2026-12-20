@@ -16,11 +16,10 @@ struct EntityMetadata
 };
 
 // Shorthand functions
-ARQCore_API const EntityMetadata& get( const std::string_view entityName );
+ARQCore_API const EntityMetadata&                get( const std::string_view entityName );
 ARQCore_API const std::vector<EntityMetadata>&   getAll();
 ARQCore_API const std::vector<std::string_view>& getAllNames();
-
-ARQCore_API const std::vector<MemberInfo>& getHeaderMemberInfos();
+ARQCore_API const std::vector<MemberInfo>&       getHeaderMemberInfos();
 
 class EntityMetadataRegistry
 {
