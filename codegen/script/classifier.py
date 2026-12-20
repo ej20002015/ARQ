@@ -134,8 +134,8 @@ def _changed_field(base: Dict[str, Any], field: Dict[str, Any]) -> Change:
                             ('Ids and wire types are permanent. Add a new field, mark this one legacy and implement upcast().',)))
     elif base.get('type') != field.get('type'):
         if (base.get('type'), field.get('type')) in WIDENINGS:
-            found.append(Change(ChangeClass.SAFE, f"type widened from {base['type']} to {field['type']}",
-                                ("Don't write values outside the old range until the next release (N-1 would truncate them).",
+            found.append(Change(ChangeClass.SAFE_TWO_RELEASES, f"type widened from {base['type']} to {field['type']}",
+                                ("Don't write values outside the old range until the next release: N-1 readers silently truncate them.",
                                  'Its column is modified pre-deploy; ClickHouse rewrites the parts of large tables.')))
         else:
             found.append(Change(ChangeClass.REJECTED, f"type changes from {base.get('type')} to {field.get('type')}",

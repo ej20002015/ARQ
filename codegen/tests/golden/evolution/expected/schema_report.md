@@ -16,8 +16,8 @@ Compared against: base locks supplied by the caller
 - **cutover**: field 2 'ask' becomes legacy
   - Implement upcast() for it.
   - Deploy: coordinated cutover (docs/design/schema-evolution.md#82-cutover-changes).
-- **safe**: field 3 'size' type widened from uint8 to uint32
-  - Don't write values outside the old range until the next release (N-1 would truncate them).
+- **safe, 2 releases**: field 3 'size' type widened from uint8 to uint32
+  - Don't write values outside the old range until the next release: N-1 readers silently truncate them.
   - Its column is modified pre-deploy; ClickHouse rewrites the parts of large tables.
 - **safe**: field 4 'venue' retired
   - DESTRUCTIVE: its data is dropped post-deploy and no longer readable. Use legacy to keep it.

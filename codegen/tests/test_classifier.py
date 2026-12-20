@@ -172,9 +172,10 @@ def test_retire_deprecated_optional_field_is_safe():
     assert_classified(base, edited(base, 6, status='retired'), SAFE)
 
 
-def test_widen_type_with_same_wire_type_is_safe():
+def test_widen_type_with_same_wire_type_takes_two_releases():
+    # N-1 readers narrow the wire value, so writers must stay within the old range for a release
     base = with_fields(eq_price(), field(8, 'lotSize', 'uint8'))
-    assert_classified(base, edited(base, 8, type='uint32', cpp_type='uint32_t', sql_type='UInt32'), SAFE)
+    assert_classified(base, edited(base, 8, type='uint32', cpp_type='uint32_t', sql_type='UInt32'), SAFE_TWO_RELEASES)
 
 
 def test_narrow_type_is_rejected():
