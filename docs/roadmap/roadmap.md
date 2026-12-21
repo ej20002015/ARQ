@@ -62,46 +62,40 @@ CI rejects:
 
 **Exit condition:** A developer can add, rename, deprecate, retire and change the type or meaning of a field, and add or retire an entity, using the documented workflow. Current code replays all golden fixtures, and a populated ClickHouse database upgrades through the checked-in migrations.
 
-## Phase 2 — Correct package boundaries and shared semantics
+## Phase 2 — Unify the platform record and time model
 
-1. Keep stable platform foundations free of generated asset/customer types.
-2. Introduce compile-time distribution composition for selected modules.
-3. Define a common durable event envelope containing event ID, aggregate ID/version, schema version, correlation, causation, actor, source and relevant timestamps.
-4. Standardise business-effective, source, recorded/ingestion and processing times.
-5. Define immutable reference and market snapshot identity/revision.
-6. Define correction, cancellation, replay and idempotency behaviour.
-7. Define a common command-outcome contract that separates transport acknowledgement, durable business completion and ephemeral notification. Include command ID, idempotency key, durable/queryable status and recovery after a lost response.
-8. Add consumer lag, projection watermark, DLQ count, command latency and snapshot age metrics.
+Establish the shared model that every data pillar (reference, market, trade and risk) follows before introducing trades. Durable facts live on the Kafka log with a common header and two times; authoritative inputs are commands with durable outcomes; processors decide and projectors build rebuildable views. Pillar-specific needs stay in each pillar's own header.
 
-**Exit condition:** Platform foundations can support long-lived trade facts without depending on one asset class or one schema version.
+1. Add a generated common record header beneath the reference- and market-data headers, carrying: record kind (command, command outcome, entity version, observation, event), entity id, schema id, key, effective time, recorded time and actor. The schema id is the entity id plus its lock-file revision (and the wrappers revision), exposed as constants on generated types.
+2. Take recorded time from the Kafka broker: configure `message.timestamp.type=LogAppendTime` on ARQ topics, never set recorded time when writing, fill it from record metadata when deserialising, and persist it in projections (ClickHouse, Redis, NATS fan-out). This replaces the service-stamped `lastUpdatedTs`.
+3. Give every fact an effective time. It is user-settable and defaults to now; market data's `asofTs` becomes its effective time, and reference-data commands accept an optional effective time.
+4. Select current reference data by effective time with a `RefDataCurrentProcessor` and compacted current topics, following the market-data rule: latest effective time, then latest recorded time. Reference-data ClickHouse reads and the live cache use the same rule, and history queries take an effective time and an optional known-as-of recorded time. Future-dated facts remain deferred for both pillars.
+5. Make command outcomes durable. Commands carry a command ID and idempotency key; the executor records an accepted or rejected outcome (with reason) in the same transaction as the resulting facts; outcomes are queryable by command ID; NATS only notifies that an outcome or projected state has changed. Apply this to reference-data commands now; trades use it from the outset.
+6. Add a schema baseline reset for pre-production breaking changes, building on the generator's `--no-base` option: regenerate lock files, migrations and payload fixtures from the current definitions as if starting again.
+7. Document the platform model in `ARCHITECTURE.md`: the data pillars, layered record headers, effective and recorded time, commands versus observations, processors (deciders and selectors) and projectors, projections storing source offsets atomically with their state and notifying only after applying, idempotent application of updates, and named markets with sealed EOD markets.
 
-## Phase 3 — Build FX reference and market foundations
+Until ARQ has a production deployment, changes may reset the schema baseline instead of following the evolution workflow. The header changes in this phase are expected to.
 
-Add the minimum domain required for FX spot and forwards:
+To consider when building against the common header (not yet decided):
 
-1. Currencies and currency conventions.
-2. Currency pairs and quotation conventions.
-3. London and relevant currency calendars.
-4. Settlement conventions and spot-date calculation.
-5. Users, desks, books and legal entities.
-6. Counterparties and client accounts.
-7. Market-data sources and provenance.
-8. FX spot rates.
-9. Forward points or discount curves, according to the selected initial pricing convention.
-10. Versioned reference and market snapshots.
-11. Manual correction workflow with effective and recorded times.
-12. Original-as-known and latest-corrected historical queries.
-13. Build a replay-idempotent ClickHouse market-observation audit/time-series projection that consumes within the configured Kafka observation-retention window and permanently retains event and source identity, Kafka source position and original durable payloads where required.
-14. Define when Kafka null tombstones may replace logical inactive current records and be garbage-collected so lagging consumers, audit replay and projection rebuilds cannot miss market deactivations.
-15. Durable official EOD market retention.
-16. Migrate reference-data commands away from NATS-only outcomes. Command results must be durable, idempotent and queryable; Kafka command ingress may remain, while NATS is used only to notify clients that status or projected state has changed.
-17. Establish nightly Kubernetes end-to-end regression coverage for the reference-data and market-data pipelines, reusing the production deployment configuration and covering duplicates, late and equal-effective-time observations, logical tombstones, aborted transactions, service restarts, consumer rebalances and repeatable projection replay.
+- Headers serve the platform and entity data serves the domain: calculation and domain APIs return entity data (for example `const FXRate&`), with full records available through record-level accessors such as `getRecord` for audit, debugging and tooling. `MarketSnapshot::get` currently returns the whole record.
+- Calculation lineage is recorded once per snapshot (its effective as-of and source position), not per value.
+- Recorded time is filled when deserialising, so only readers that ask for records pay for it.
+- The in-memory cost of extra header fields, especially strings such as the key and actor, should be measured with the `Market::update` benchmark before slimming the in-memory form.
 
-All additions must exercise the schema-evolution process from Phase 1.
+**Exit condition:** Reference- and market-data facts carry the common header with broker-recorded and effective times, current reference data is selected by effective time, reference-data command outcomes are durable and queryable, and the platform model is documented.
 
-**Exit condition:** ARQ can construct a reproducible typed FX market for a supported valuation time, distinguish original from corrected historical knowledge and demonstrate that its deployed reference and market pipelines replay to a convergent state.
+## Phase 3 — Implement the authoritative trade foundation
 
-## Phase 4 — Implement the authoritative trade foundation
+Build trade capture and lifecycle before market and pricing foundations, adding only the reference data that trades need.
+
+### Reference data for trades
+
+1. Currencies and currency pairs, with quotation conventions.
+2. Users, desks, books and legal entities.
+3. Counterparties and client accounts.
+
+Settlement dates are entered explicitly until calendars and spot-date calculation arrive in Phase 4.
 
 ### Trade aggregate
 
@@ -130,11 +124,34 @@ Implement:
 8. Query current and historical trade versions.
 9. Durable command status and idempotency keys.
 10. Complete audit and provenance.
-11. Apply the shared command-outcome contract from the outset: no trade command may depend on receiving an ephemeral NATS reply to determine its authoritative result.
+11. Apply the durable command-outcome model from Phase 2 from the outset: no trade command may depend on receiving an ephemeral NATS reply to determine its authoritative result.
 
 Orders remain a separate future aggregate.
 
+All additions use the schema-evolution process from Phase 1, or a baseline reset while ARQ is pre-production.
+
 **Exit condition:** ARQ is a reliable system of record for an FX spot trade, including concurrency, four-eyes approval, correction and replay.
+
+## Phase 4 — Build FX reference and market foundations
+
+Add the remaining reference and market domain required to value FX spot and forwards:
+
+1. London and relevant currency calendars.
+2. Settlement conventions and spot-date calculation.
+3. Market-data sources and provenance.
+4. FX spot rates.
+5. Forward points or discount curves, according to the selected initial pricing convention.
+6. Versioned reference and market snapshots.
+7. Manual correction workflow with effective and recorded times.
+8. Original-as-known and latest-corrected historical queries.
+9. Build a replay-idempotent ClickHouse market-observation audit/time-series projection that consumes within the configured Kafka observation-retention window and permanently retains event and source identity, Kafka source position and original durable payloads where required.
+10. Define when Kafka null tombstones may replace logical inactive current records and be garbage-collected so lagging consumers, audit replay and projection rebuilds cannot miss market deactivations.
+11. Durable official EOD market retention.
+12. Establish nightly Kubernetes end-to-end regression coverage for the reference-data and market-data pipelines, reusing the production deployment configuration and covering duplicates, late and equal-effective-time observations, logical tombstones, aborted transactions, service restarts, consumer rebalances and repeatable projection replay.
+
+All additions use the schema-evolution process from Phase 1, or a baseline reset while ARQ is pre-production.
+
+**Exit condition:** ARQ can construct a reproducible typed FX market for a supported valuation time, distinguish original from corrected historical knowledge and demonstrate that its deployed reference and market pipelines replay to a convergent state.
 
 ## Phase 5 — Positions, valuation, P&L and basic risk
 
@@ -209,20 +226,22 @@ Until the FX vertical slice is coherent:
 - Production Python packaging.
 - Additional messaging technologies.
 - Highly generalized risk interfaces without concrete measures.
+- Compile-time distribution composition machinery; ARQ is delivered as source, so composition is a choice of CMake targets until a customer distribution needs more.
+- A shared stream-processing framework for processors and projectors. They follow Kafka Streams concepts (streams, tables, state stores, exactly-once processing); extract common code once a third authoritative processor exists.
+- Platform-wide view positions and staleness tooling: per-projection offset and time lag metrics, a "wait until caught up to end offsets" helper, and snapshot-plus-follow loading for ClickHouse-backed views. Revisit when building EOD and official runs, an integration-test harness, or new load-then-subscribe clients such as the reference-data cache and web blotter.
 
 ## Critical path
 
 ```text
 correctness repairs
     -> schema evolution
-    -> temporal and event semantics
-    -> package/module composition
+    -> unified record and time model
+    -> trade lifecycle (with the reference data it needs)
     -> FX reference and market foundation
-    -> trade lifecycle
     -> positions and valuation
     -> web workflow
     -> EOD
     -> FX forwards
 ```
 
-From Phase 1 onward, every new financial field, event and table should use the same schema-evolution process. The FX vertical slice should continuously test the platform architecture rather than bypassing it.
+Once ARQ has a production deployment, every new financial field, event and table must use the schema-evolution process; until then a baseline reset is allowed. The FX vertical slice should continuously test the platform architecture rather than bypassing it.
